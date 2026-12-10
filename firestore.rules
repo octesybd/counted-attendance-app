@@ -1,0 +1,831 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'octesybd@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isVerified() && userDocExists() && userRole() == 'admin');
+    }
+
+    function isManagerOrAdmin() {
+      return isAdmin() || (isVerified() && userDocExists() && userRole() in ['admin', 'manager']);
+    }
+
+    function isValidLeaveBalances(b) {
+      return b is map
+        && b.keys().hasAll(['casual', 'sick', 'earned', 'maternity', 'paternity', 'compensatory'])
+        && b.keys().hasOnly(['casual', 'sick', 'earned', 'maternity', 'paternity', 'compensatory'])
+        && b.casual is number && b.casual >= 0 && b.casual <= 365
+        && b.sick is number && b.sick >= 0 && b.sick <= 365
+        && b.earned is number && b.earned >= 0 && b.earned <= 365
+        && b.maternity is number && b.maternity >= 0 && b.maternity <= 365
+        && b.paternity is number && b.paternity >= 0 && b.paternity <= 365
+        && b.compensatory is number && b.compensatory >= 0 && b.compensatory <= 365;
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'department', 'designation',
+          'employeeCode', 'officeLocation', 'shiftId', 'avatarUrl',
+          'leaveBalances', 'desktopAutoStart', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'department', 'designation',
+          'employeeCode', 'officeLocation', 'shiftId', 'avatarUrl',
+          'leaveBalances', 'desktopAutoStart', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.uid)
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 100
+        && d.email is string && d.email.size() >= 3 && d.email.size() <= 160
+        && d.role in ['admin', 'manager', 'employee']
+        && d.department is string && d.department.size() <= 60
+        && d.designation is string && d.designation.size() <= 80
+        && d.employeeCode is string && d.employeeCode.size() <= 24
+        && d.officeLocation is string && d.officeLocation.size() <= 80
+        && d.shiftId is string && d.shiftId.size() <= 64
+        && d.avatarUrl is string && d.avatarUrl.size() <= 300
+        && isValidLeaveBalances(d.leaveBalances)
+        && d.desktopAutoStart is bool
+        && d.status in ['active', 'inactive']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidShiftPolicy(d) {
+      return d.keys().hasAll([
+          'id', 'name', 'startTime', 'endTime', 'graceMinutes', 'breakMinutes',
+          'overtimeMultiplier', 'latePenaltyThreshold', 'workDays',
+          'officeLat', 'officeLng', 'geofenceRadiusMeters', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'name', 'startTime', 'endTime', 'graceMinutes', 'breakMinutes',
+          'overtimeMultiplier', 'latePenaltyThreshold', 'workDays',
+          'officeLat', 'officeLng', 'geofenceRadiusMeters', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.startTime is string && d.startTime.size() >= 4 && d.startTime.size() <= 10
+        && d.endTime is string && d.endTime.size() >= 4 && d.endTime.size() <= 10
+        && d.graceMinutes is number && d.graceMinutes >= 0 && d.graceMinutes <= 180
+        && d.breakMinutes is number && d.breakMinutes >= 0 && d.breakMinutes <= 240
+        && d.overtimeMultiplier is number && d.overtimeMultiplier >= 1 && d.overtimeMultiplier <= 5
+        && d.latePenaltyThreshold is number && d.latePenaltyThreshold >= 1 && d.latePenaltyThreshold <= 30
+        && d.workDays is list && d.workDays.size() >= 1 && d.workDays.size() <= 7 && d.workDays[0] is string
+        && d.officeLat is number && d.officeLat >= -90 && d.officeLat <= 90
+        && d.officeLng is number && d.officeLng >= -180 && d.officeLng <= 180
+        && d.geofenceRadiusMeters is number && d.geofenceRadiusMeters >= 20 && d.geofenceRadiusMeters <= 50000
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidHoliday(d) {
+      return d.keys().hasAll(['id', 'title', 'date', 'country', 'category', 'isPaid', 'description'])
+        && d.keys().hasOnly(['id', 'title', 'date', 'country', 'category', 'isPaid', 'description'])
+        && isValidId(d.id)
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.date is string && d.date.size() >= 8 && d.date.size() <= 20
+        && d.country is string && d.country.size() >= 2 && d.country.size() <= 40
+        && d.category in ['government', 'religious', 'company']
+        && d.isPaid is bool
+        && d.description is string && d.description.size() <= 240;
+    }
+
+    function isValidAttendanceLog(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'department', 'date', 'clockInIso', 'clockOutIso',
+          'source', 'lat', 'lng', 'locationLabel', 'withinGeofence', 'distanceMeters',
+          'status', 'approvalStatus', 'isLate', 'lateMinutes', 'overtimeMinutes',
+          'breakMinutes', 'activeMinutes', 'idleMinutes', 'notes', 'integrityHash',
+          'syncedOffline', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'department', 'date', 'clockInIso', 'clockOutIso',
+          'source', 'lat', 'lng', 'locationLabel', 'withinGeofence', 'distanceMeters',
+          'status', 'approvalStatus', 'isLate', 'lateMinutes', 'overtimeMinutes',
+          'overtimeApproved', 'breakMinutes', 'activeMinutes', 'idleMinutes', 'notes',
+          'integrityHash', 'syncedOffline', 'reviewedBy', 'selfieProofUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 100
+        && d.department is string && d.department.size() <= 60
+        && d.date is string && d.date.size() >= 8 && d.date.size() <= 20
+        && d.clockInIso is string && d.clockInIso.size() <= 40
+        && d.clockOutIso is string && d.clockOutIso.size() <= 40
+        && d.source in ['web', 'mobile', 'desktop', 'offline-sync', 'biometric']
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.locationLabel is string && d.locationLabel.size() <= 120
+        && d.withinGeofence is bool
+        && d.distanceMeters is number && d.distanceMeters >= 0 && d.distanceMeters <= 20000000
+        && d.status in ['active', 'on-break', 'idle', 'completed', 'punch-requested']
+        && d.approvalStatus in ['pending', 'approved', 'rejected']
+        && d.isLate is bool
+        && d.lateMinutes is number && d.lateMinutes >= 0 && d.lateMinutes <= 1440
+        && d.overtimeMinutes is number && d.overtimeMinutes >= 0 && d.overtimeMinutes <= 1440
+        && (!('overtimeApproved' in d) || d.overtimeApproved is bool)
+        && d.breakMinutes is number && d.breakMinutes >= 0 && d.breakMinutes <= 1440
+        && d.activeMinutes is number && d.activeMinutes >= 0 && d.activeMinutes <= 1440
+        && d.idleMinutes is number && d.idleMinutes >= 0 && d.idleMinutes <= 1440
+        && d.notes is string && d.notes.size() <= 300
+        && d.integrityHash is string && d.integrityHash.size() <= 128
+        && d.syncedOffline is bool
+        && d.reviewedBy is string && d.reviewedBy.size() <= 128
+        && (!('selfieProofUrl' in d) || (d.selfieProofUrl is string && d.selfieProofUrl.size() <= 28000))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidLeaveRequest(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'department', 'leaveType', 'startDate',
+          'endDate', 'daysCount', 'reason', 'status', 'reviewerId', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'department', 'leaveType', 'startDate',
+          'endDate', 'daysCount', 'reason', 'status', 'reviewerId', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 100
+        && d.department is string && d.department.size() <= 60
+        && d.leaveType in ['casual', 'sick', 'earned', 'maternity', 'paternity', 'compensatory', 'punch-correction']
+        && d.startDate is string && d.startDate.size() >= 8 && d.startDate.size() <= 20
+        && d.endDate is string && d.endDate.size() >= 8 && d.endDate.size() <= 20
+        && d.daysCount is number && d.daysCount >= 0.5 && d.daysCount <= 180
+        && d.reason is string && d.reason.size() >= 2 && d.reason.size() <= 400
+        && d.status in ['pending', 'approved', 'rejected']
+        && d.reviewerId is string && d.reviewerId.size() <= 128
+        && d.reviewerNote is string && d.reviewerNote.size() <= 300
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'date', 'startTime', 'endTime',
+          'appName', 'windowTitle', 'category', 'durationMinutes',
+          'screenshotUrl', 'flaggedSuspicious', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'date', 'startTime', 'endTime',
+          'appName', 'windowTitle', 'category', 'durationMinutes',
+          'screenshotUrl', 'flaggedSuspicious', 'createdAt'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 100
+        && d.date is string && d.date.size() >= 8 && d.date.size() <= 20
+        && d.startTime is string && d.startTime.size() <= 20
+        && d.endTime is string && d.endTime.size() <= 20
+        && d.appName is string && d.appName.size() >= 1 && d.appName.size() <= 80
+        && d.windowTitle is string && d.windowTitle.size() <= 160
+        && d.category in ['productive', 'communication', 'neutral', 'idle', 'break', 'unproductive']
+        && d.durationMinutes is number && d.durationMinutes >= 0 && d.durationMinutes <= 1440
+        && d.screenshotUrl is string && d.screenshotUrl.size() <= 300
+        && d.flaggedSuspicious is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAlert(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'recipientEmail', 'alertType', 'severity',
+          'subject', 'message', 'emailDispatched', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'recipientEmail', 'alertType', 'severity',
+          'subject', 'message', 'emailDispatched', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() >= 1 && d.userName.size() <= 100
+        && d.recipientEmail is string && d.recipientEmail.size() >= 3 && d.recipientEmail.size() <= 160
+        && d.alertType in ['repeated-tardiness', 'prolonged-inactivity', 'suspicious-activity', 'low-hours', 'geofence-mismatch']
+        && d.severity in ['warning', 'critical']
+        && d.subject is string && d.subject.size() >= 1 && d.subject.size() <= 160
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 500
+        && d.emailDispatched is bool
+        && d.status in ['unread', 'acknowledged', 'resolved']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidOfficeBranch(d) {
+      return d.keys().hasAll(['id', 'name', 'address', 'lat', 'lng', 'radiusMeters'])
+        && d.keys().hasOnly(['id', 'name', 'address', 'lat', 'lng', 'radiusMeters', 'active'])
+        && isValidId(d.id)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 100
+        && d.address is string && d.address.size() <= 180
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.radiusMeters is number && d.radiusMeters >= 20 && d.radiusMeters <= 50000
+        && (!('active' in d) || d.active is bool);
+    }
+
+    function isValidShiftTemplate(d) {
+      return d.keys().hasAll([
+          'id', 'name', 'code', 'departmentTag', 'startTime', 'endTime',
+          'graceMinutes', 'breakMinutes', 'overtimeMultiplier', 'colorTone'
+        ])
+        && d.keys().hasOnly([
+          'id', 'name', 'code', 'departmentTag', 'startTime', 'endTime',
+          'graceMinutes', 'breakMinutes', 'overtimeMultiplier', 'colorTone'
+        ])
+        && isValidId(d.id)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.code is string && d.code.size() >= 1 && d.code.size() <= 24
+        && d.departmentTag is string && d.departmentTag.size() <= 80
+        && d.startTime is string && d.startTime.size() >= 4 && d.startTime.size() <= 10
+        && d.endTime is string && d.endTime.size() >= 4 && d.endTime.size() <= 10
+        && d.graceMinutes is number && d.graceMinutes >= 0 && d.graceMinutes <= 180
+        && d.breakMinutes is number && d.breakMinutes >= 0 && d.breakMinutes <= 240
+        && d.overtimeMultiplier is number && d.overtimeMultiplier >= 1 && d.overtimeMultiplier <= 5
+        && d.colorTone in ['teal', 'amber', 'indigo', 'rose'];
+    }
+
+    function isValidWeeklyPattern(p) {
+      return p is map
+        && p.keys().hasAll(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+        && p.keys().hasOnly(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+        && p.Sun is string && p.Sun.size() <= 64
+        && p.Mon is string && p.Mon.size() <= 64
+        && p.Tue is string && p.Tue.size() <= 64
+        && p.Wed is string && p.Wed.size() <= 64
+        && p.Thu is string && p.Thu.size() <= 64
+        && p.Fri is string && p.Fri.size() <= 64
+        && p.Sat is string && p.Sat.size() <= 64;
+    }
+
+    function isValidRosterPlan(d) {
+      return d.keys().hasAll([
+          'id', 'targetType', 'targetId', 'targetLabel', 'department', 'weeklyPattern',
+          'startMonth', 'horizonAnchorMonth', 'createdBy', 'createdByRole',
+          'approvalStatus', 'notes', 'updatedAtIso'
+        ])
+        && d.keys().hasOnly([
+          'id', 'targetType', 'targetId', 'targetLabel', 'department', 'weeklyPattern',
+          'startMonth', 'horizonAnchorMonth', 'createdBy', 'createdByRole',
+          'approvalStatus', 'approvedBy', 'notes', 'updatedAtIso'
+        ])
+        && isValidId(d.id)
+        && d.targetType in ['department', 'employee']
+        && d.targetId is string && d.targetId.size() >= 1 && d.targetId.size() <= 128
+        && d.targetLabel is string && d.targetLabel.size() >= 1 && d.targetLabel.size() <= 120
+        && d.department is string && d.department.size() <= 60
+        && isValidWeeklyPattern(d.weeklyPattern)
+        && d.startMonth is string && d.startMonth.size() <= 12
+        && d.horizonAnchorMonth is string && d.horizonAnchorMonth.size() <= 12
+        && d.createdBy is string && d.createdBy.size() <= 100
+        && d.createdByRole in ['admin', 'manager', 'employee']
+        && d.approvalStatus in ['pending', 'approved', 'rejected']
+        && (!('approvedBy' in d) || (d.approvedBy is string && d.approvedBy.size() <= 100))
+        && d.notes is string && d.notes.size() <= 300
+        && d.updatedAtIso is string && d.updatedAtIso.size() <= 40;
+    }
+
+    function isValidRosterOverride(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'department', 'date', 'originalShiftId',
+          'requestedShiftId', 'reason', 'isTemporary', 'approvalStatus', 'createdAtIso'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'department', 'date', 'originalShiftId',
+          'requestedShiftId', 'reason', 'isTemporary', 'approvalStatus', 'reviewedBy', 'createdAtIso'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() <= 100
+        && d.department is string && d.department.size() <= 60
+        && d.date is string && d.date.size() <= 20
+        && d.originalShiftId is string && d.originalShiftId.size() <= 64
+        && d.requestedShiftId is string && d.requestedShiftId.size() <= 64
+        && d.reason is string && d.reason.size() <= 300
+        && d.isTemporary is bool
+        && d.approvalStatus in ['pending', 'approved', 'rejected']
+        && (!('reviewedBy' in d) || (d.reviewedBy is string && d.reviewedBy.size() <= 100))
+        && d.createdAtIso is string && d.createdAtIso.size() <= 40;
+    }
+
+    function isValidPayrollConfig(d) {
+      return d.keys().hasAll(['baseSalaryBdt', 'festivalBonusPct', 'conveyanceAllowanceBdt', 'kioskPin'])
+        && d.keys().hasOnly([
+          'baseSalaryBdt', 'festivalBonusPct', 'conveyanceAllowanceBdt', 'kioskPin',
+          'bankName', 'bankAccountNumber', 'mfsProvider', 'mfsNumber',
+          'pfEmployeePct', 'pfEmployerPct', 'tinNumber', 'investmentRebateBdt'
+        ])
+        && d.baseSalaryBdt is number && d.baseSalaryBdt >= 0 && d.baseSalaryBdt <= 10000000
+        && d.festivalBonusPct is number && d.festivalBonusPct >= 0 && d.festivalBonusPct <= 200
+        && d.conveyanceAllowanceBdt is number && d.conveyanceAllowanceBdt >= 0 && d.conveyanceAllowanceBdt <= 500000
+        && d.kioskPin is string && d.kioskPin.size() >= 4 && d.kioskPin.size() <= 12
+        && (!('bankName' in d) || (d.bankName is string && d.bankName.size() <= 80))
+        && (!('bankAccountNumber' in d) || (d.bankAccountNumber is string && d.bankAccountNumber.size() <= 40))
+        && (!('mfsProvider' in d) || d.mfsProvider in ['bKash', 'Nagad', 'None'])
+        && (!('mfsNumber' in d) || (d.mfsNumber is string && d.mfsNumber.size() <= 24))
+        && (!('pfEmployeePct' in d) || (d.pfEmployeePct is number && d.pfEmployeePct >= 0 && d.pfEmployeePct <= 25))
+        && (!('pfEmployerPct' in d) || (d.pfEmployerPct is number && d.pfEmployerPct >= 0 && d.pfEmployerPct <= 25))
+        && (!('tinNumber' in d) || (d.tinNumber is string && d.tinNumber.size() <= 32))
+        && (!('investmentRebateBdt' in d) || (d.investmentRebateBdt is number && d.investmentRebateBdt >= 0 && d.investmentRebateBdt <= 5000000));
+    }
+
+    function isValidEmployeeLoan(d) {
+      return d.keys().hasAll([
+          'id', 'userId', 'userName', 'title', 'totalAmountBdt',
+          'monthlyInstallmentBdt', 'remainingBdt', 'status', 'createdDate'
+        ])
+        && d.keys().hasOnly([
+          'id', 'userId', 'userName', 'title', 'totalAmountBdt',
+          'monthlyInstallmentBdt', 'remainingBdt', 'status', 'createdDate'
+        ])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() <= 100
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.totalAmountBdt is number && d.totalAmountBdt >= 0 && d.totalAmountBdt <= 50000000
+        && d.monthlyInstallmentBdt is number && d.monthlyInstallmentBdt >= 0 && d.monthlyInstallmentBdt <= 5000000
+        && d.remainingBdt is number && d.remainingBdt >= 0 && d.remainingBdt <= 50000000
+        && d.status in ['active', 'settled']
+        && d.createdDate is string && d.createdDate.size() <= 20;
+    }
+
+    function isValidFieldClaim(d) {
+      return d.keys().hasAll([
+          'id', 'logId', 'userId', 'userName', 'department', 'date',
+          'clientName', 'siteAddress', 'conveyanceBdt', 'notes', 'status'
+        ])
+        && d.keys().hasOnly([
+          'id', 'logId', 'userId', 'userName', 'department', 'date',
+          'clientName', 'siteAddress', 'conveyanceBdt', 'notes', 'status'
+        ])
+        && isValidId(d.id)
+        && d.logId is string && d.logId.size() <= 128
+        && isValidId(d.userId)
+        && d.userName is string && d.userName.size() <= 100
+        && d.department is string && d.department.size() <= 60
+        && d.date is string && d.date.size() <= 20
+        && d.clientName is string && d.clientName.size() >= 1 && d.clientName.size() <= 120
+        && d.siteAddress is string && d.siteAddress.size() <= 180
+        && d.conveyanceBdt is number && d.conveyanceBdt >= 0 && d.conveyanceBdt <= 500000
+        && d.notes is string && d.notes.size() <= 300
+        && d.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidITAsset(d) {
+      return d.keys().hasAll(['id', 'userId', 'assetType', 'serialNumber', 'modelName', 'assignedDate', 'status'])
+        && d.keys().hasOnly(['id', 'userId', 'assetType', 'serialNumber', 'modelName', 'assignedDate', 'status'])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.assetType in ['laptop', 'sim', 'monitor', 'rfid', 'phone']
+        && d.serialNumber is string && d.serialNumber.size() >= 1 && d.serialNumber.size() <= 64
+        && d.modelName is string && d.modelName.size() >= 1 && d.modelName.size() <= 100
+        && d.assignedDate is string && d.assignedDate.size() <= 20
+        && d.status in ['assigned', 'returned'];
+    }
+
+    function isValidEmployeeDoc(d) {
+      return d.keys().hasAll(['id', 'userId', 'docType', 'docNumber', 'issueDate', 'expiryDate', 'fileName'])
+        && d.keys().hasOnly(['id', 'userId', 'docType', 'docNumber', 'issueDate', 'expiryDate', 'fileName'])
+        && isValidId(d.id)
+        && isValidId(d.userId)
+        && d.docType in ['NID', 'TIN', 'Appointment Letter', 'Contract', 'Passport']
+        && d.docNumber is string && d.docNumber.size() >= 1 && d.docNumber.size() <= 64
+        && d.issueDate is string && d.issueDate.size() <= 20
+        && d.expiryDate is string && d.expiryDate.size() <= 20
+        && d.fileName is string && d.fileName.size() <= 120;
+    }
+
+    function isValidShiftHandoff(d) {
+      return d.keys().hasAll([
+          'id', 'date', 'fromUserId', 'fromUserName', 'fromShift',
+          'toShift', 'checklistSummary', 'handoverPending', 'createdAtIso'
+        ])
+        && d.keys().hasOnly([
+          'id', 'date', 'fromUserId', 'fromUserName', 'fromShift',
+          'toShift', 'checklistSummary', 'handoverPending', 'createdAtIso'
+        ])
+        && isValidId(d.id)
+        && d.date is string && d.date.size() <= 20
+        && isValidId(d.fromUserId)
+        && d.fromUserName is string && d.fromUserName.size() <= 100
+        && d.fromShift is string && d.fromShift.size() <= 80
+        && d.toShift is string && d.toShift.size() <= 80
+        && d.checklistSummary is string && d.checklistSummary.size() <= 400
+        && d.handoverPending is string && d.handoverPending.size() <= 400
+        && d.createdAtIso is string && d.createdAtIso.size() <= 40;
+    }
+
+    function isValidAuditEntry(d) {
+      return d.keys().hasAll(['id', 'timestampIso', 'actorName', 'actorRole', 'category', 'action', 'targetLabel'])
+        && d.keys().hasOnly(['id', 'timestampIso', 'actorName', 'actorRole', 'category', 'action', 'targetLabel'])
+        && isValidId(d.id)
+        && d.timestampIso is string && d.timestampIso.size() <= 40
+        && d.actorName is string && d.actorName.size() <= 100
+        && d.actorRole in ['admin', 'manager', 'employee']
+        && d.category in ['roster', 'payroll', 'access', 'attendance', 'employee', 'policy', 'custody', 'biometric']
+        && d.action is string && d.action.size() >= 1 && d.action.size() <= 160
+        && d.targetLabel is string && d.targetLabel.size() <= 180;
+    }
+
+    function isValidWorkspaceConfig(d) {
+      return d.keys().hasAll(['id', 'workspaceSettings', 'notificationChannels', 'deptOtBudgets', 'updatedAtIso'])
+        && d.keys().hasOnly(['id', 'workspaceSettings', 'notificationChannels', 'deptOtBudgets', 'updatedAtIso'])
+        && isValidId(d.id)
+        && d.workspaceSettings is map
+        && d.notificationChannels is map
+        && d.deptOtBudgets is list && d.deptOtBudgets.size() <= 50 && (d.deptOtBudgets.size() == 0 || d.deptOtBudgets[0] is map)
+        && d.updatedAtIso is string && d.updatedAtIso.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().uid == request.auth.uid
+            && incoming().role == 'employee'
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'role', 'department', 'designation', 'employeeCode',
+            'officeLocation', 'shiftId', 'avatarUrl', 'leaveBalances', 'desktopAutoStart', 'status', 'updatedAt'
+          ]))
+          || (
+            request.auth.uid == userId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'desktopAutoStart', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isVerified() && isValidId(shiftId);
+      allow list: if isVerified() && resource.data.id is string;
+      allow create: if isAdmin()
+        && isValidId(shiftId)
+        && isValidShiftPolicy(incoming())
+        && incoming().id == shiftId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(shiftId)
+        && isValidShiftPolicy(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'startTime', 'endTime', 'graceMinutes', 'breakMinutes',
+          'overtimeMultiplier', 'latePenaltyThreshold', 'workDays',
+          'officeLat', 'officeLng', 'geofenceRadiusMeters', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(shiftId);
+    }
+
+    match /holidays/{holidayId} {
+      allow get: if isVerified() && isValidId(holidayId);
+      allow list: if isVerified() && resource.data.country is string;
+      allow create: if isAdmin()
+        && isValidId(holidayId)
+        && isValidHoliday(incoming())
+        && incoming().id == holidayId;
+      allow update: if isAdmin()
+        && isValidId(holidayId)
+        && isValidHoliday(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'country', 'category', 'isPaid', 'description']);
+      allow delete: if isAdmin() && isValidId(holidayId);
+    }
+
+    match /attendanceLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidAttendanceLog(incoming())
+        && incoming().id == logId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isManagerOrAdmin()
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().approvalStatus == 'pending'
+            && incoming().reviewedBy == ''
+            && (!('overtimeApproved' in incoming()) || incoming().overtimeApproved == false)
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(logId)
+        && isValidAttendanceLog(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManagerOrAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'approvalStatus', 'reviewedBy', 'notes', 'clockOutIso', 'status',
+            'overtimeMinutes', 'overtimeApproved', 'activeMinutes', 'idleMinutes', 'breakMinutes', 'updatedAt'
+          ]))
+          || (
+            existing().userId == request.auth.uid
+            && existing().approvalStatus == 'pending'
+            && incoming().approvalStatus == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'clockOutIso', 'status', 'breakMinutes', 'activeMinutes',
+              'idleMinutes', 'overtimeMinutes', 'notes', 'syncedOffline', 'integrityHash', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /leaveRequests/{requestId} {
+      allow get: if isVerified() && isValidId(requestId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidLeaveRequest(incoming())
+        && incoming().id == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().reviewerId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(requestId)
+        && isValidLeaveRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isManagerOrAdmin() && (existing().status == 'pending' || isAdmin()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'reviewerId', 'reviewerNote', 'updatedAt'
+          ]))
+          || (
+            existing().userId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'startDate', 'endDate', 'daysCount', 'reason', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(requestId) && (isAdmin() || (existing().userId == request.auth.uid && existing().status == 'pending'));
+    }
+
+    match /activityLogs/{activityId} {
+      allow get: if isVerified() && isValidId(activityId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(activityId)
+        && isValidActivityLog(incoming())
+        && incoming().id == activityId
+        && incoming().createdAt == request.time
+        && (isManagerOrAdmin() || (incoming().userId == request.auth.uid && incoming().flaggedSuspicious == false));
+      allow update: if isManagerOrAdmin()
+        && isValidId(activityId)
+        && isValidActivityLog(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['flaggedSuspicious']);
+      allow delete: if isAdmin() && isValidId(activityId);
+    }
+
+    match /alerts/{alertId} {
+      allow get: if isVerified() && isValidId(alertId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(alertId)
+        && isValidAlert(incoming())
+        && incoming().id == alertId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isManagerOrAdmin() || incoming().userId == request.auth.uid);
+      allow update: if isManagerOrAdmin()
+        && isValidId(alertId)
+        && isValidAlert(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'emailDispatched', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+
+    match /offices/{officeId} {
+      allow get: if isVerified() && isValidId(officeId);
+      allow list: if isVerified() && resource.data.name is string;
+      allow create: if isAdmin() && isValidId(officeId) && isValidOfficeBranch(incoming()) && incoming().id == officeId;
+      allow update: if isAdmin()
+        && isValidId(officeId)
+        && isValidOfficeBranch(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'lat', 'lng', 'radiusMeters', 'active']);
+      allow delete: if isAdmin() && isValidId(officeId);
+    }
+
+    match /shiftTemplates/{templateId} {
+      allow get: if isVerified() && isValidId(templateId);
+      allow list: if isVerified() && resource.data.code is string;
+      allow create: if isAdmin() && isValidId(templateId) && isValidShiftTemplate(incoming()) && incoming().id == templateId;
+      allow update: if isAdmin()
+        && isValidId(templateId)
+        && isValidShiftTemplate(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'code', 'departmentTag', 'startTime', 'endTime',
+          'graceMinutes', 'breakMinutes', 'overtimeMultiplier', 'colorTone'
+        ]);
+      allow delete: if isAdmin() && isValidId(templateId);
+    }
+
+    match /rosterPlans/{planId} {
+      allow get: if isVerified() && isValidId(planId) && (isManagerOrAdmin() || resource.data.targetId == request.auth.uid || resource.data.targetType == 'department');
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.targetId == request.auth.uid || resource.data.targetType == 'department');
+      allow create: if isVerified()
+        && isValidId(planId)
+        && isValidRosterPlan(incoming())
+        && incoming().id == planId
+        && (isManagerOrAdmin() || (incoming().targetType == 'employee' && incoming().targetId == request.auth.uid && incoming().approvalStatus == 'pending'));
+      allow update: if isManagerOrAdmin()
+        && isValidId(planId)
+        && isValidRosterPlan(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'weeklyPattern', 'horizonAnchorMonth', 'approvalStatus', 'approvedBy', 'notes', 'updatedAtIso'
+        ]);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    match /rosterOverrides/{overrideId} {
+      allow get: if isVerified() && isValidId(overrideId) && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(overrideId)
+        && isValidRosterOverride(incoming())
+        && incoming().id == overrideId
+        && (isManagerOrAdmin() || (incoming().userId == request.auth.uid && incoming().approvalStatus == 'pending'));
+      allow update: if isManagerOrAdmin()
+        && isValidId(overrideId)
+        && isValidRosterOverride(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'reviewedBy']);
+      allow delete: if isAdmin() && isValidId(overrideId);
+    }
+
+    match /payrollProfiles/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isManagerOrAdmin());
+      allow list: if isVerified() && isManagerOrAdmin() && resource.data.baseSalaryBdt is number;
+      allow create: if isAdmin() && isValidId(userId) && isValidPayrollConfig(incoming());
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidPayrollConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'baseSalaryBdt', 'festivalBonusPct', 'conveyanceAllowanceBdt', 'kioskPin',
+          'bankName', 'bankAccountNumber', 'mfsProvider', 'mfsNumber',
+          'pfEmployeePct', 'pfEmployerPct', 'tinNumber', 'investmentRebateBdt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /employeeLoans/{loanId} {
+      allow get: if isVerified() && isValidId(loanId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(loanId) && isValidEmployeeLoan(incoming()) && incoming().id == loanId;
+      allow update: if isAdmin()
+        && isValidId(loanId)
+        && isValidEmployeeLoan(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['monthlyInstallmentBdt', 'remainingBdt', 'status']);
+      allow delete: if isAdmin() && isValidId(loanId);
+    }
+
+    match /fieldClaims/{claimId} {
+      allow get: if isVerified() && isValidId(claimId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(claimId)
+        && isValidFieldClaim(incoming())
+        && incoming().id == claimId
+        && (isManagerOrAdmin() || (incoming().userId == request.auth.uid && incoming().status == 'pending'));
+      allow update: if isManagerOrAdmin()
+        && isValidId(claimId)
+        && isValidFieldClaim(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes']);
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+
+    match /itAssets/{assetId} {
+      allow get: if isVerified() && isValidId(assetId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(assetId) && isValidITAsset(incoming()) && incoming().id == assetId;
+      allow update: if isAdmin()
+        && isValidId(assetId)
+        && isValidITAsset(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'status', 'modelName']);
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    match /employeeDocs/{docId} {
+      allow get: if isVerified() && isValidId(docId) && (resource.data.userId == request.auth.uid || isManagerOrAdmin());
+      allow list: if isVerified() && (isManagerOrAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(docId) && isValidEmployeeDoc(incoming()) && incoming().id == docId;
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && isValidEmployeeDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['docNumber', 'issueDate', 'expiryDate', 'fileName']);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /shiftHandoffs/{handoffId} {
+      allow get: if isVerified() && isValidId(handoffId);
+      allow list: if isVerified() && resource.data.fromShift is string;
+      allow create: if isVerified()
+        && isValidId(handoffId)
+        && isValidShiftHandoff(incoming())
+        && incoming().id == handoffId
+        && (isManagerOrAdmin() || incoming().fromUserId == request.auth.uid);
+      allow update, delete: if isAdmin() && isValidId(handoffId);
+    }
+
+    match /auditLogs/{auditId} {
+      allow get: if isManagerOrAdmin() && isValidId(auditId);
+      allow list: if isManagerOrAdmin() && resource.data.category is string;
+      allow create: if isVerified() && isValidId(auditId) && isValidAuditEntry(incoming()) && incoming().id == auditId;
+      allow update, delete: if false;
+    }
+
+    match /workspaceConfig/{configId} {
+      allow get: if isVerified() && isValidId(configId);
+      allow list: if isVerified() && resource.data.id is string;
+      allow create: if isAdmin() && isValidId(configId) && isValidWorkspaceConfig(incoming()) && incoming().id == configId;
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidWorkspaceConfig(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'workspaceSettings', 'notificationChannels', 'deptOtBudgets', 'updatedAtIso'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

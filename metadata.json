@@ -1,0 +1,6 @@
+{
+  "name": "Counted — Every One. Every hour.",
+  "description": "Counted — Every One. Every hour. Full-featured Bangladesh workforce attendance, geolocation Clock ON/OUT, overtime & late penalty payroll, leave governance, desktop activity timelines, and offline sync. Powered by Octesy.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

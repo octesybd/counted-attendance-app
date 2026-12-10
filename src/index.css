@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display:
+      "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system,
+      sans-serif;
+    --font-sans:
+      "DM Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+    --font-mono:
+      "JetBrains Mono", "Noto Sans Bengali", ui-monospace, SFMono-Regular,
+      monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[lang="bn"] {
+    font-family:
+      "Noto Sans Bengali",
+      "DM Sans",
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-feature-settings:
+      "kern" 1,
+      "liga" 1;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] h4,
+  html[lang="bn"] .font-display {
+    font-family:
+      "Noto Sans Bengali",
+      "Plus Jakarta Sans",
+      system-ui,
+      -apple-system,
+      sans-serif;
+    letter-spacing: 0;
+    line-height: 1.42;
+  }
+
+  html[lang="bn"] .tracking-tight,
+  html[lang="bn"] .tracking-wide,
+  html[lang="bn"] .tracking-wider,
+  html[lang="bn"] .tracking-widest {
+    letter-spacing: 0;
+  }
+
+  html[lang="bn"] .leading-none,
+  html[lang="bn"] .leading-tight {
+    line-height: 1.42;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button svg,
+a svg {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:not(:disabled):hover svg,
+a:hover svg {
+  transform: scale(1.1);
+}
+
+button:not(:disabled):active svg,
+a:active svg {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

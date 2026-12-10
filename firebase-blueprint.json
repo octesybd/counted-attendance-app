@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Employee, manager, or admin profile with RBAC role, shift assignment, and leave balances.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "manager", "employee"] },
+        "department": { "type": "string", "maxLength": 60 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "employeeCode": { "type": "string", "maxLength": 24 },
+        "officeLocation": { "type": "string", "maxLength": 80 },
+        "shiftId": { "type": "string", "maxLength": 64 },
+        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "leaveBalances": { "type": "object" },
+        "desktopAutoStart": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "department", "designation", "employeeCode", "officeLocation", "shiftId", "leaveBalances", "desktopAutoStart", "status", "createdAt", "updatedAt"]
+    },
+    "ShiftPolicy": {
+      "title": "ShiftPolicy",
+      "description": "Shift hours, Bangladesh office geofence coordinates, overtime multiplier, and late penalty policy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "graceMinutes": { "type": "number" },
+        "breakMinutes": { "type": "number" },
+        "overtimeMultiplier": { "type": "number" },
+        "latePenaltyThreshold": { "type": "number" },
+        "workDays": { "type": "array" },
+        "officeLat": { "type": "number" },
+        "officeLng": { "type": "number" },
+        "geofenceRadiusMeters": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "startTime", "endTime", "graceMinutes", "breakMinutes", "overtimeMultiplier", "latePenaltyThreshold", "workDays", "officeLat", "officeLng", "geofenceRadiusMeters", "updatedAt"]
+    },
+    "Holiday": {
+      "title": "Holiday",
+      "description": "Bangladesh Government Gazette and corporate holiday calendar entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "country": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "enum": ["government", "religious", "company"] },
+        "isPaid": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 240 }
+      },
+      "required": ["id", "title", "date", "country", "category", "isPaid", "description"]
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "description": "Daily clock-in/out punch with geolocation, optional selfie verification, overtime approval, and biometric sync.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "clockInIso": { "type": "string", "maxLength": 40 },
+        "clockOutIso": { "type": "string", "maxLength": 40 },
+        "source": { "type": "string", "enum": ["web", "mobile", "desktop", "offline-sync", "biometric"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "locationLabel": { "type": "string", "maxLength": 120 },
+        "withinGeofence": { "type": "boolean" },
+        "distanceMeters": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "on-break", "idle", "completed", "punch-requested"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "isLate": { "type": "boolean" },
+        "lateMinutes": { "type": "number" },
+        "overtimeMinutes": { "type": "number" },
+        "overtimeApproved": { "type": "boolean" },
+        "breakMinutes": { "type": "number" },
+        "activeMinutes": { "type": "number" },
+        "idleMinutes": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "integrityHash": { "type": "string", "maxLength": 128 },
+        "syncedOffline": { "type": "boolean" },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "selfieProofUrl": { "type": "string", "maxLength": 28000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "department", "date", "clockInIso", "clockOutIso", "source", "lat", "lng", "locationLabel", "withinGeofence", "distanceMeters", "status", "approvalStatus", "isLate", "lateMinutes", "overtimeMinutes", "breakMinutes", "activeMinutes", "idleMinutes", "notes", "integrityHash", "syncedOffline", "reviewedBy", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Employee leave and punch-in correction requests with manager approval workflow.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 60 },
+        "leaveType": { "type": "string", "enum": ["casual", "sick", "earned", "maternity", "paternity", "compensatory", "punch-correction"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "daysCount": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewerId": { "type": "string", "maxLength": 128 },
+        "reviewerNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "department", "leaveType", "startDate", "endDate", "daysCount", "reason", "status", "reviewerId", "reviewerNote", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Application usage, website timeline, workstation captures, and active/idle compliance blocks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "appName": { "type": "string", "maxLength": 80 },
+        "windowTitle": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["productive", "communication", "neutral", "idle", "break", "unproductive"] },
+        "durationMinutes": { "type": "number" },
+        "screenshotUrl": { "type": "string", "maxLength": 300 },
+        "flaggedSuspicious": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "date", "startTime", "endTime", "appName", "windowTitle", "category", "durationMinutes", "screenshotUrl", "flaggedSuspicious", "createdAt"]
+    },
+    "AlertRecord": {
+      "title": "AlertRecord",
+      "description": "Automated email alert triggers for repeated tardiness, prolonged inactivity, or suspicious activity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "recipientEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "alertType": { "type": "string", "enum": ["repeated-tardiness", "prolonged-inactivity", "suspicious-activity", "low-hours", "geofence-mismatch"] },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "emailDispatched": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["unread", "acknowledged", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "recipientEmail", "alertType", "severity", "subject", "message", "emailDispatched", "status", "createdAt", "updatedAt"]
+    },
+    "OfficeBranch": {
+      "title": "OfficeBranch",
+      "description": "Dynamic office branch or client project site geofence configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 180 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "address", "lat", "lng", "radiusMeters"]
+    },
+    "ShiftTemplate": {
+      "title": "ShiftTemplate",
+      "description": "Reusable named shift blueprint for rolling rosters.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 24 },
+        "departmentTag": { "type": "string", "maxLength": 80 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "graceMinutes": { "type": "number" },
+        "breakMinutes": { "type": "number" },
+        "overtimeMultiplier": { "type": "number" },
+        "colorTone": { "type": "string", "enum": ["teal", "amber", "indigo", "rose"] }
+      },
+      "required": ["id", "name", "code", "departmentTag", "startTime", "endTime", "graceMinutes", "breakMinutes", "overtimeMultiplier", "colorTone"]
+    },
+    "WeeklyRosterPlan": {
+      "title": "WeeklyRosterPlan",
+      "description": "Weekly repeating roster plan with 3-month rolling expansion and approval status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["department", "employee"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 60 },
+        "weeklyPattern": { "type": "object" },
+        "startMonth": { "type": "string", "maxLength": 12 },
+        "horizonAnchorMonth": { "type": "string", "maxLength": 12 },
+        "createdBy": { "type": "string", "maxLength": 100 },
+        "createdByRole": { "type": "string", "enum": ["admin", "manager", "employee"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "approvedBy": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "targetType", "targetId", "targetLabel", "department", "weeklyPattern", "startMonth", "horizonAnchorMonth", "createdBy", "createdByRole", "approvalStatus", "notes", "updatedAtIso"]
+    },
+    "RosterOverrideRequest": {
+      "title": "RosterOverrideRequest",
+      "description": "Single-day Temporary shift swap request isolated from future months.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "originalShiftId": { "type": "string", "maxLength": 64 },
+        "requestedShiftId": { "type": "string", "maxLength": 64 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "isTemporary": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 100 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "userId", "userName", "department", "date", "originalShiftId", "requestedShiftId", "reason", "isTemporary", "approvalStatus", "createdAtIso"]
+    },
+    "PayrollConfig": {
+      "title": "PayrollConfig",
+      "description": "Employee BDT salary structure, Bangladesh bank/MFS advice routing, PF rates, and TIN metadata.",
+      "type": "object",
+      "properties": {
+        "baseSalaryBdt": { "type": "number" },
+        "festivalBonusPct": { "type": "number" },
+        "conveyanceAllowanceBdt": { "type": "number" },
+        "kioskPin": { "type": "string", "maxLength": 12 },
+        "bankName": { "type": "string", "maxLength": 80 },
+        "bankAccountNumber": { "type": "string", "maxLength": 40 },
+        "mfsProvider": { "type": "string", "enum": ["bKash", "Nagad", "None"] },
+        "mfsNumber": { "type": "string", "maxLength": 24 },
+        "pfEmployeePct": { "type": "number" },
+        "pfEmployerPct": { "type": "number" },
+        "tinNumber": { "type": "string", "maxLength": 32 },
+        "investmentRebateBdt": { "type": "number" }
+      },
+      "required": ["baseSalaryBdt", "festivalBonusPct", "conveyanceAllowanceBdt", "kioskPin"]
+    },
+    "EmployeeLoan": {
+      "title": "EmployeeLoan",
+      "description": "Staff salary advance or loan deducted automatically per payroll cycle.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 120 },
+        "totalAmountBdt": { "type": "number" },
+        "monthlyInstallmentBdt": { "type": "number" },
+        "remainingBdt": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "settled"] },
+        "createdDate": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "userId", "userName", "title", "totalAmountBdt", "monthlyInstallmentBdt", "remainingBdt", "status", "createdDate"]
+    },
+    "FieldVisitClaim": {
+      "title": "FieldVisitClaim",
+      "description": "Remote site conveyance reimbursement claim tied to attendance punch.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "logId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "department": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "siteAddress": { "type": "string", "maxLength": 180 },
+        "conveyanceBdt": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+      },
+      "required": ["id", "logId", "userId", "userName", "department", "date", "clientName", "siteAddress", "conveyanceBdt", "notes", "status"]
+    },
+    "ITAsset": {
+      "title": "ITAsset",
+      "description": "Assigned IT equipment and RFID custody record per employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetType": { "type": "string", "enum": ["laptop", "sim", "monitor", "rfid", "phone"] },
+        "serialNumber": { "type": "string", "maxLength": 64 },
+        "modelName": { "type": "string", "maxLength": 100 },
+        "assignedDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["assigned", "returned"] }
+      },
+      "required": ["id", "userId", "assetType", "serialNumber", "modelName", "assignedDate", "status"]
+    },
+    "EmployeeDocument": {
+      "title": "EmployeeDocument",
+      "description": "Employee HR compliance document metadata with expiry tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docType": { "type": "string", "enum": ["NID", "TIN", "Appointment Letter", "Contract", "Passport"] },
+        "docNumber": { "type": "string", "maxLength": 64 },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "fileName": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "userId", "docType", "docNumber", "issueDate", "expiryDate", "fileName"]
+    },
+    "ShiftHandoffNote": {
+      "title": "ShiftHandoffNote",
+      "description": "Operational checklist handed off on Clock OUT to incoming shift.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "fromUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUserName": { "type": "string", "maxLength": 100 },
+        "fromShift": { "type": "string", "maxLength": 80 },
+        "toShift": { "type": "string", "maxLength": 80 },
+        "checklistSummary": { "type": "string", "maxLength": 400 },
+        "handoverPending": { "type": "string", "maxLength": 400 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "date", "fromUserId", "fromUserName", "fromShift", "toShift", "checklistSummary", "handoverPending", "createdAtIso"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Append-only compliance and administration audit log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestampIso": { "type": "string", "maxLength": 40 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "enum": ["admin", "manager", "employee"] },
+        "category": { "type": "string", "enum": ["roster", "payroll", "access", "attendance", "employee", "policy", "custody", "biometric"] },
+        "action": { "type": "string", "maxLength": 160 },
+        "targetLabel": { "type": "string", "maxLength": 180 }
+      },
+      "required": ["id", "timestampIso", "actorName", "actorRole", "category", "action", "targetLabel"]
+    },
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "Synced workspace settings, notification relay settings, and department OT caps.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceSettings": { "type": "object" },
+        "notificationChannels": { "type": "object" },
+        "deptOtBudgets": { "type": "array" },
+        "updatedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "workspaceSettings", "notificationChannels", "deptOtBudgets", "updatedAtIso"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles, RBAC roles, shift assignments, and leave balances." },
+    "/shifts/{shiftId}": { "schema": { "$ref": "#/entities/ShiftPolicy" }, "description": "Shift hours, overtime multipliers, late penalty rules, and office geofences." },
+    "/holidays/{holidayId}": { "schema": { "$ref": "#/entities/Holiday" }, "description": "Bangladesh Government Gazette and corporate holidays." },
+    "/attendanceLogs/{logId}": { "schema": { "$ref": "#/entities/AttendanceLog" }, "description": "Geolocation-verified attendance punches, selfies, OT approvals, and biometric logs." },
+    "/leaveRequests/{requestId}": { "schema": { "$ref": "#/entities/LeaveRequest" }, "description": "Leave applications and punch correction requests." },
+    "/activityLogs/{activityId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Desktop/web application usage, screenshots, and productivity timeline blocks." },
+    "/alerts/{alertId}": { "schema": { "$ref": "#/entities/AlertRecord" }, "description": "Automated tardiness email alerts and inactivity/anomaly flags." },
+    "/offices/{officeId}": { "schema": { "$ref": "#/entities/OfficeBranch" }, "description": "Dynamic Bangladesh office and client-site geofences." },
+    "/shiftTemplates/{templateId}": { "schema": { "$ref": "#/entities/ShiftTemplate" }, "description": "Named shift templates for rolling rosters." },
+    "/rosterPlans/{planId}": { "schema": { "$ref": "#/entities/WeeklyRosterPlan" }, "description": "Rolling 3-month weekly shift roster plans." },
+    "/rosterOverrides/{overrideId}": { "schema": { "$ref": "#/entities/RosterOverrideRequest" }, "description": "Temporary single-day shift swap requests." },
+    "/payrollProfiles/{userId}": { "schema": { "$ref": "#/entities/PayrollConfig" }, "description": "Employee salary, bank/MFS routing, PF, and NBR TIN profile." },
+    "/employeeLoans/{loanId}": { "schema": { "$ref": "#/entities/EmployeeLoan" }, "description": "Staff salary advances and loans." },
+    "/fieldClaims/{claimId}": { "schema": { "$ref": "#/entities/FieldVisitClaim" }, "description": "Field conveyance expense claims." },
+    "/itAssets/{assetId}": { "schema": { "$ref": "#/entities/ITAsset" }, "description": "IT asset & equipment custody records." },
+    "/employeeDocs/{docId}": { "schema": { "$ref": "#/entities/EmployeeDocument" }, "description": "HR compliance documents and expiry reminders." },
+    "/shiftHandoffs/{handoffId}": { "schema": { "$ref": "#/entities/ShiftHandoffNote" }, "description": "Shift handoff checklist notes attached on Clock OUT." },
+    "/auditLogs/{auditId}": { "schema": { "$ref": "#/entities/AuditLogEntry" }, "description": "Immutable compliance audit ledger." },
+    "/workspaceConfig/{configId}": { "schema": { "$ref": "#/entities/WorkspaceConfig" }, "description": "Organization settings, notification relays, and OT budget caps." }
+  }
+}
