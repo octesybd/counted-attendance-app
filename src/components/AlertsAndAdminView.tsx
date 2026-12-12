@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
   BookmarkCheck,
   Check,
   CheckCircle2,
+  Database,
   Download,
   History,
+  ImagePlus,
   KeyRound,
   Languages,
   Laptop,
@@ -13,12 +15,17 @@ import {
   Mail,
   MapPin,
   MessageSquare,
+  Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
   Send,
   Settings,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
+  Trash2,
+  Upload,
   UserCog,
 } from "lucide-react";
 import {
@@ -31,6 +38,7 @@ import type {
   AuditLogEntry,
   DeliveryLogEntry,
   DepartmentOtBudget,
+  DesktopUpdaterStatus,
   LanguageCode,
   NotificationChannelConfig,
   OfficeBranch,
@@ -43,6 +51,16 @@ import type {
 import { ADMIN_PIN_STORAGE_KEY, hashAdminPin } from "./AdminLockGate";
 import { ResizableDataTable, type ResizableColumn } from "./ResizableDataTable";
 import { useLang } from "../data/i18n";
+import type {
+  TrialEvaluationStatus,
+  WorkspaceLaunchMode,
+} from "../utils/licenseManager";
+import {
+  BRAND_COLOR_PRESETS,
+  DEFAULT_BRAND_ACCENT_HEX,
+  NAVBAR_COLOR_PRESETS,
+  processLogoUploadFile,
+} from "../utils/brandingTheme";
 
 const PERM_BN: Record<PermissionKey, { label: string; description: string }> = {
   view_dashboard: {
@@ -140,6 +158,12 @@ interface AlertsAndAdminViewProps {
     channel: "slack" | "email" | "whatsapp",
     summary: string,
   ) => void;
+  trialStatus?: TrialEvaluationStatus;
+  setupMode?: WorkspaceLaunchMode;
+  forceTrialExpiredPreview?: boolean;
+  onOpenSetupWizard?: () => void;
+  onOpenLicenseModal?: () => void;
+  onToggleExpiredPreview?: () => void;
 }
 
 export const AlertsAndAdminView: React.FC<AlertsAndAdminViewProps> = ({
@@ -170,12 +194,34 @@ export const AlertsAndAdminView: React.FC<AlertsAndAdminViewProps> = ({
   onUpdateNotificationChannels,
   onUpdateDeptOtBudgets,
   onDispatchChannelTest,
+  trialStatus,
+  setupMode = "demo",
+  forceTrialExpiredPreview = false,
+  onOpenSetupWizard,
+  onOpenLicenseModal,
+  onToggleExpiredPreview,
 }) => {
   const { isBn, tr, formatNum, formatRole, formatStatus, formatDept } =
     useLang();
   const [activeSubTab, setActiveSubTab] = useState<
     "access" | "settings" | "alerts" | "audit"
   >(focusSection);
+  const [updaterStatus, setUpdaterStatus] =
+    useState<DesktopUpdaterStatus | null>(null);
+  const [desktopVersion, setDesktopVersion] = useState<string>("1.0.0");
+
+  useEffect(() => {
+    const bridge = window.countedDesktop;
+    if (!bridge) return;
+    void bridge
+      .getAppVersion()
+      .then((v) => {
+        if (v) setDesktopVersion(v);
+      })
+      .catch(() => {});
+    const unsub = bridge.onUpdateStatus((status) => setUpdaterStatus(status));
+    return () => unsub();
+  }, []);
   const [auditCategoryFilter, setAuditCategoryFilter] = useState<string>("all");
   const [selectedAccessUid, setSelectedAccessUid] = useState<string>(
     employees.find((e) => e.uid !== profile.uid)?.uid ||
@@ -196,6 +242,18 @@ export const AlertsAndAdminView: React.FC<AlertsAndAdminViewProps> = ({
   const [savingPolicy, setSavingPolicy] = useState(false);
 
   const [companyName, setCompanyName] = useState(workspaceSettings.companyName);
+  const [companyLogoDataUrl, setCompanyLogoDataUrl] = useState(
+    workspaceSettings.companyLogoDataUrl || "",
+  );
+  const [accentColor, setAccentColor] = useState(
+    workspaceSettings.accentColor || "",
+  );
+  const [navbarColor, setNavbarColor] = useState(
+    workspaceSettings.navbarColor || "",
+  );
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [defaultHolidayCountry, setDefaultHolidayCountry] = useState(
     workspaceSettings.defaultHolidayCountry,
   );
@@ -248,8 +306,21 @@ export const AlertsAndAdminView: React.FC<AlertsAndAdminViewProps> = ({
   }, [focusSection]);
 
   React.useEffect(() => {
+    setCompanyName(workspaceSettings.companyName);
+    setCompanyLogoDataUrl(workspaceSettings.companyLogoDataUrl || "");
+    setAccentColor(workspaceSettings.accentColor || "");
+    setNavbarColor(workspaceSettings.navbarColor || "");
+    setDefaultHolidayCountry(workspaceSettings.defaultHolidayCountry);
+    setIdleAlertMinutes(workspaceSettings.idleAlertMinutes);
+    setLowHoursThreshold(workspaceSettings.lowHoursThreshold);
+    setEnforceGeofence(workspaceSettings.enforceGeofence);
+    setAutoEmailTardiness(workspaceSettings.autoEmailTardiness);
+    setRequireOtPreApproval(
+      Boolean(workspaceSettings.requireOtPreApproval ?? true),
+    );
+    setAdminLockEnabled(Boolean(workspaceSettings.adminLockEnabled ?? false));
     setLanguage(workspaceSettings.language || "en");
-  }, [workspaceSettings.language]);
+  }, [workspaceSettings]);
 
   const targetAccessUser =
     employees.find((e) => e.uid === selectedAccessUid) ||
@@ -323,58 +394,87 @@ export const AlertsAndAdminView: React.FC<AlertsAndAdminViewProps> = ({
     const appOrigin =
       typeof window !== "undefined"
         ? window.location.origin
-        : "http://localhost:3000";
-    const electronScript = `// Counted Desktop Shell — Powered by Octesy
-const { app, BrowserWindow, Tray, Menu, powerMonitor, nativeImage } = require('electron');
+        : "http://127.0.0.1:3000";
+    const electronScript = `// Counted Desktop Shell (.exe) — Powered by Octesy
+// Embedded server, zero auto-DevTools, Tray & PowerMonitor IPC, GitHub Releases autoUpdater
+const { app, BrowserWindow, Tray, Menu, powerMonitor, nativeImage, ipcMain, shell } = require('electron');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 
-app.setLoginItemSettings({ openAtLogin: true, args: ['--counted-autostart'] });
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch {}
 
 let mainWindow = null;
 let tray = null;
+let localServer = null;
 
 function createWindow() {
+  const preloadPath = path.join(__dirname, 'preload.cjs');
   mainWindow = new BrowserWindow({
-    width: 1360,
+    width: 1380,
     height: 860,
     minWidth: 1024,
-    minHeight: 700,
+    minHeight: 680,
     title: 'Counted — Every One. Every hour.',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      ...(fs.existsSync(preloadPath) ? { preload: preloadPath } : {}),
+    },
   });
-  mainWindow.loadURL('${appOrigin}');
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('mailto:')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  const distIndex = path.join(__dirname, 'dist', 'index.html');
+  if (app.isPackaged && fs.existsSync(distIndex)) {
+    const server = http.createServer((req, res) => {
+      const p = (req.url || '/').split('?')[0];
+      const file = p === '/' ? distIndex : path.join(__dirname, 'dist', p);
+      fs.createReadStream(fs.existsSync(file) && !fs.statSync(file).isDirectory() ? file : distIndex).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      localServer = server;
+      mainWindow.loadURL('http://127.0.0.1:' + server.address().port);
+    });
+  } else {
+    mainWindow.loadURL('${appOrigin}');
+  }
 
   setInterval(() => {
-    const idleSec = powerMonitor.getSystemIdleTime();
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.executeJavaScript(
-        'window.dispatchEvent(new CustomEvent("counted-os-idle", { detail: { idleSeconds: ' + idleSec + ' } }))'
-      ).catch(() => {});
+      mainWindow.webContents.send('counted:os-idle', { idleSeconds: powerMonitor.getSystemIdleTime(), locked: false });
     }
-  }, 60000);
+  }, 5000);
+  powerMonitor.on('lock-screen', () => mainWindow?.webContents.send('counted:os-idle', { idleSeconds: 9999, locked: true }));
+  powerMonitor.on('unlock-screen', () => mainWindow?.webContents.send('counted:os-idle', { idleSeconds: 0, locked: false }));
 }
 
-function createTray() {
-  const icon = nativeImage.createEmpty();
-  tray = new Tray(icon);
-  tray.setToolTip('Counted — Powered by Octesy');
-  const menu = Menu.buildFromTemplate([
-    { label: 'Clock ON Terminal', click: () => { if (mainWindow) mainWindow.show(); } },
-    { label: 'Clock OUT', click: () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.executeJavaScript('window.dispatchEvent(new CustomEvent("counted-tray-clockout"))');
-      }
-    }},
-    { type: 'separator' },
-    { label: 'Quit Counted Desktop', click: () => app.quit() },
-  ]);
-  tray.setContextMenu(menu);
-}
+ipcMain.handle('counted:get-version', () => app.getVersion());
+ipcMain.handle('counted:check-updates', async () => {
+  if (!autoUpdater || !app.isPackaged) return { ok: false, state: 'dev', message: 'Runs in packaged .exe' };
+  await autoUpdater.checkForUpdates();
+  return { ok: true, state: 'checking' };
+});
+ipcMain.handle('counted:install-update', () => { if (autoUpdater && app.isPackaged) autoUpdater.quitAndInstall(); return false; });
 
 app.whenReady().then(() => {
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
   createWindow();
-  createTray();
+  tray = new Tray(nativeImage.createEmpty());
+  tray.setToolTip('Counted — Powered by Octesy');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Clock ON Terminal', click: () => { mainWindow?.show(); mainWindow?.webContents.send('counted:tray-action', 'clock-in'); } },
+    { label: 'Clock OUT Shift', click: () => { mainWindow?.show(); mainWindow?.webContents.send('counted:tray-action', 'clock-out'); } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => app.quit() },
+  ]));
+  if (autoUpdater && app.isPackaged) autoUpdater.checkForUpdatesAndNotify().catch(() => {});
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { localServer?.close(); if (process.platform !== 'darwin') app.quit(); });
 `;
     const blob = new Blob([electronScript], {
       type: "text/javascript;charset=utf-8",
@@ -382,7 +482,45 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "counted-electron-main.cjs";
+    a.download = "main.cjs";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPreloadScript = () => {
+    const preloadScript = `// preload.cjs — Secure IPC bridge for Counted Desktop (.exe)
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('countedDesktop', {
+  isElectron: true,
+  platform: process.platform,
+  getAppVersion: () => ipcRenderer.invoke('counted:get-version'),
+  checkForUpdates: () => ipcRenderer.invoke('counted:check-updates'),
+  installUpdate: () => ipcRenderer.invoke('counted:install-update'),
+  onTrayAction: (cb) => {
+    const h = (_e, a) => cb(a);
+    ipcRenderer.on('counted:tray-action', h);
+    return () => ipcRenderer.removeListener('counted:tray-action', h);
+  },
+  onOsIdleUpdate: (cb) => {
+    const h = (_e, p) => cb(p);
+    ipcRenderer.on('counted:os-idle', h);
+    return () => ipcRenderer.removeListener('counted:os-idle', h);
+  },
+  onUpdateStatus: (cb) => {
+    const h = (_e, s) => cb(s);
+    ipcRenderer.on('counted:updater-status', h);
+    return () => ipcRenderer.removeListener('counted:updater-status', h);
+  },
+});
+`;
+    const blob = new Blob([preloadScript], {
+      type: "text/javascript;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "preload.cjs";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -393,10 +531,25 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
         appId: "com.octesy.counted",
         productName: "Counted",
         directories: { output: "release" },
-        files: ["dist/**/*", "counted-electron-main.cjs"],
-        extraMetadata: { main: "counted-electron-main.cjs" },
+        files: [
+          "dist/**/*",
+          "main.cjs",
+          "preload.cjs",
+          "public/pwa-512x512.png",
+          "public/pwa-192x192.png",
+        ],
+        extraMetadata: { main: "main.cjs" },
+        publish: [
+          {
+            provider: "github",
+            owner: "octesy",
+            repo: "counted-attendance-app",
+            releaseType: "release",
+          },
+        ],
         win: {
           target: [{ target: "nsis", arch: ["x64"] }],
+          icon: "public/pwa-512x512.png",
           artifactName: "Counted-Setup-${version}.exe",
         },
       },
@@ -414,6 +567,26 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
     URL.revokeObjectURL(url);
   };
 
+  const handleCheckDesktopUpdates = async () => {
+    const bridge = window.countedDesktop;
+    if (!bridge) {
+      setUpdaterStatus({
+        state: "dev",
+        message: tr(
+          "Running in web browser — GitHub Releases auto-updater activates inside the packaged .exe.",
+          "ওয়েব ব্রাউজারে চলছে — গিটহাব রিলিজ অটো-আপডেটার প্যাকেজড .exe ফাইলে কাজ করে।",
+        ),
+      });
+      return;
+    }
+    const res = await bridge.checkForUpdates();
+    setUpdaterStatus({
+      state: (res.state as DesktopUpdaterStatus["state"]) || "checking",
+      version: res.version,
+      message: res.message,
+    });
+  };
+
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingPolicy(true);
@@ -429,10 +602,70 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
     }
   };
 
+  const handleLogoFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setLogoError(null);
+    setLogoUploading(true);
+    try {
+      const processedUrl = await processLogoUploadFile(file);
+      setCompanyLogoDataUrl(processedUrl);
+      onUpdateWorkspaceSettings({ companyLogoDataUrl: processedUrl });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      if (code === "INVALID_FORMAT") {
+        setLogoError(
+          tr(
+            "Only PNG or JPG image files are allowed.",
+            "শুধুমাত্র PNG বা JPG ইমেজ ফাইল আপলোড করা যাবে।",
+          ),
+        );
+      } else if (code === "FILE_TOO_LARGE") {
+        setLogoError(
+          tr(
+            "Logo file must be smaller than 5 MB.",
+            "লোগো ফাইল ৫ মেগাবাইটের কম হতে হবে।",
+          ),
+        );
+      } else {
+        setLogoError(
+          tr(
+            "Could not read the selected image file.",
+            "নির্বাচিত ইমেজ ফাইলটি পড়া যায়নি।",
+          ),
+        );
+      }
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoError(null);
+    setCompanyLogoDataUrl("");
+    onUpdateWorkspaceSettings({ companyLogoDataUrl: "" });
+  };
+
+  const handleSelectAccentColor = (hex: string) => {
+    setAccentColor(hex);
+    onUpdateWorkspaceSettings({ accentColor: hex });
+  };
+
+  const handleSelectNavbarColor = (hex: string) => {
+    setNavbarColor(hex);
+    onUpdateWorkspaceSettings({ navbarColor: hex });
+  };
+
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateWorkspaceSettings({
       companyName: companyName.trim() || "Octesy Bangladesh Ltd.",
+      companyLogoDataUrl,
+      accentColor,
+      navbarColor,
       defaultHolidayCountry,
       idleAlertMinutes,
       lowHoursThreshold,
@@ -983,6 +1216,247 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
                 </div>
               </div>
 
+              {/* Top Navbar Logo (PNG/JPG) & Theme Color Controls */}
+              <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+                    <Palette className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <span>
+                      {tr(
+                        "Top Navbar Logo & Theme Colors",
+                        "টপ ন্যাভবার লোগো ও থিম কালার",
+                      )}
+                    </span>
+                  </div>
+                  {(accentColor || navbarColor || companyLogoDataUrl) &&
+                    isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccentColor("");
+                          setNavbarColor("");
+                          setCompanyLogoDataUrl("");
+                          setLogoError(null);
+                          onUpdateWorkspaceSettings({
+                            accentColor: "",
+                            navbarColor: "",
+                            companyLogoDataUrl: "",
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>{tr("Reset Branding", "রিসেট")}</span>
+                      </button>
+                    )}
+                </div>
+
+                {/* Upload Company Logo (PNG / JPG) */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                      {tr(
+                        "Navbar Logo (PNG or JPG)",
+                        "ন্যাভবার লোগো (PNG বা JPG)",
+                      )}
+                    </span>
+                    <span className="text-[11px] text-zinc-400">
+                      {tr(
+                        "Shown beside company name · Capped at 24×96px",
+                        "কোম্পানির নামের পাশে · সর্বোচ্চ ২৪×৯৬px",
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      {companyLogoDataUrl ? (
+                        <img
+                          src={companyLogoDataUrl}
+                          alt={companyName || "Company Logo"}
+                          className="h-6 max-w-[96px] w-auto object-contain rounded-sm shrink-0 border border-zinc-200/70 dark:border-zinc-700/70"
+                        />
+                      ) : (
+                        <div className="h-6 w-6 rounded border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-zinc-400 shrink-0">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
+                        {companyName.trim() || "Octesy Bangladesh Ltd."}
+                      </span>
+                    </div>
+
+                    {isAdmin && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <input
+                          ref={logoInputRef}
+                          type="file"
+                          accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                          onChange={handleLogoFileChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          disabled={logoUploading}
+                          onClick={() => logoInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 disabled:opacity-50"
+                        >
+                          <Upload className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                          <span>
+                            {logoUploading
+                              ? tr("Processing...", "প্রসেসিং...")
+                              : tr("Upload Logo", "লোগো আপলোড")}
+                          </span>
+                        </button>
+                        {companyLogoDataUrl && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveLogo}
+                            title={tr("Remove Logo", "লোগো সরান")}
+                            className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {logoError && (
+                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {logoError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Color Choosers: Primary Brand Accent + Top Navbar Background */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                        {tr("Brand Accent Color", "ব্র্যান্ড অ্যাকসেন্ট কালার")}
+                      </span>
+                      {accentColor && isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectAccentColor("")}
+                          className="text-[10px] font-medium text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                        >
+                          {tr("Default", "ডিফল্ট")}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {BRAND_COLOR_PRESETS.map((preset) => {
+                        const selected =
+                          accentColor.toLowerCase() ===
+                          preset.hex.toLowerCase();
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            disabled={!isAdmin}
+                            title={tr(preset.labelEn, preset.labelBn)}
+                            aria-label={preset.labelEn}
+                            onClick={() => handleSelectAccentColor(preset.hex)}
+                            className={`w-6 h-6 rounded-full border border-white dark:border-zinc-800 shadow-xs flex items-center justify-center transition-transform hover:scale-110 disabled:opacity-60 ${preset.swatchClass} ${
+                              selected
+                                ? "ring-2 ring-zinc-900 dark:ring-white ring-offset-1 dark:ring-offset-zinc-950"
+                                : ""
+                            }`}
+                          >
+                            {selected && (
+                              <Check className="w-3 h-3 text-white" />
+                            )}
+                          </button>
+                        );
+                      })}
+                      <label
+                        title={tr("Custom Hex Color", "কাস্টম কালার বেছে নিন")}
+                        className="inline-flex items-center cursor-pointer"
+                      >
+                        <input
+                          type="color"
+                          disabled={!isAdmin}
+                          value={accentColor || DEFAULT_BRAND_ACCENT_HEX}
+                          onChange={(e) =>
+                            handleSelectAccentColor(e.target.value)
+                          }
+                          className="w-6 h-6 rounded-full border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer p-0 overflow-hidden disabled:opacity-60"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                        {tr("Top Navbar Color", "টপ ন্যাভবার কালার")}
+                      </span>
+                      {navbarColor && isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectNavbarColor("")}
+                          className="text-[10px] font-medium text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                        >
+                          {tr("Default", "ডিফল্ট")}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {NAVBAR_COLOR_PRESETS.map((preset) => {
+                        const selected =
+                          navbarColor.toLowerCase() ===
+                          preset.hex.toLowerCase();
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            disabled={!isAdmin}
+                            title={tr(preset.labelEn, preset.labelBn)}
+                            aria-label={preset.labelEn}
+                            onClick={() => handleSelectNavbarColor(preset.hex)}
+                            className={`w-6 h-6 rounded-full border border-zinc-300 dark:border-zinc-700 shadow-xs flex items-center justify-center transition-transform hover:scale-110 disabled:opacity-60 ${preset.swatchClass} ${
+                              selected
+                                ? "ring-2 ring-teal-600 dark:ring-teal-400 ring-offset-1 dark:ring-offset-zinc-950"
+                                : ""
+                            }`}
+                          >
+                            {selected && (
+                              <Check
+                                className={`w-3 h-3 ${
+                                  preset.id === "default" ||
+                                  preset.id === "mist"
+                                    ? "text-zinc-900 dark:text-white"
+                                    : "text-white"
+                                }`}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                      <label
+                        title={tr(
+                          "Custom Navbar Color",
+                          "কাস্টম ন্যাভবার কালার",
+                        )}
+                        className="inline-flex items-center cursor-pointer"
+                      >
+                        <input
+                          type="color"
+                          disabled={!isAdmin}
+                          value={navbarColor || "#09090b"}
+                          onChange={(e) =>
+                            handleSelectNavbarColor(e.target.value)
+                          }
+                          className="w-6 h-6 rounded-full border border-zinc-300 dark:border-zinc-700 bg-transparent cursor-pointer p-0 overflow-hidden disabled:opacity-60"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-2 pt-1 text-xs">
                 <label className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
                   <span className="text-zinc-700 dark:text-zinc-200 font-medium">
@@ -1323,7 +1797,15 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 text-white text-xs font-medium whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{tr("Tray Shell (.cjs)", "ট্রে শেল (.cjs)")}</span>
+                  <span>{tr("main.cjs (Desktop)", "main.cjs (ডেস্কটপ)")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPreloadScript}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{tr("preload.cjs (IPC)", "preload.cjs (IPC)")}</span>
                 </button>
                 <button
                   type="button"
@@ -1331,7 +1813,9 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{tr("NSIS .exe Config", "NSIS .exe কনফিগারেশন")}</span>
+                  <span>
+                    {tr("electron-builder.json", "electron-builder.json")}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1379,6 +1863,126 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
                   />
                 </div>
               ))}
+            </div>
+
+            {/* Commercial Distribution: Clean Onboarding, License Key & GitHub Releases Auto-Updater */}
+            <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                    <Database className="w-3.5 h-3.5 text-teal-600" />
+                    {tr("Workspace Onboarding", "ওয়ার্কস্পেস সেটআপ")}
+                  </span>
+                  <span className="font-mono text-[11px] uppercase text-teal-700 dark:text-teal-400">
+                    {setupMode === "production"
+                      ? tr("Clean", "ক্লিন")
+                      : tr("Demo", "ডেমো")}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {tr(
+                    "Switch between a blank company setup (0 sample data) or the Bangladesh demo dataset.",
+                    "খালি কোম্পানি সেটআপ (০ নমুনা ডেটা) অথবা বাংলাদেশ ডেমো ডেটাসেটের মধ্যে পরিবর্তন করুন।",
+                  )}
+                </p>
+                {onOpenSetupWizard && (
+                  <button
+                    type="button"
+                    onClick={onOpenSetupWizard}
+                    className="w-full py-1.5 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    {tr("Open Setup Wizard", "সেটআপ উইজার্ড খুলুন")}
+                  </button>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+                    {tr("License & 14d Trial", "লাইসেন্স ও ১৪-দিন ট্রায়াল")}
+                  </span>
+                  <span className="font-mono text-[11px] text-teal-700 dark:text-teal-400">
+                    {trialStatus?.isLicensed
+                      ? trialStatus.license?.plan.toUpperCase()
+                      : `${formatNum(trialStatus?.daysRemaining ?? 14)}d`}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {trialStatus?.isLicensed
+                    ? tr(
+                        `Active for ${trialStatus.license?.companyName}.`,
+                        `${trialStatus.license?.companyName}-এর জন্য সক্রিয়।`,
+                      )
+                    : tr(
+                        "Activate an offline-verified Octesy license key or preview the expiry lock screen.",
+                        "অফলাইন যাচাইকৃত অক্টেসি লাইসেন্স সক্রিয় করুন বা মেয়াদোত্তীর্ণ স্ক্রিন পরীক্ষা করুন।",
+                      )}
+                </p>
+                <div className="flex items-center gap-2">
+                  {onOpenLicenseModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenLicenseModal}
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold"
+                    >
+                      {trialStatus?.isLicensed
+                        ? tr("Manage", "পরিচালনা")
+                        : tr("Activate", "সক্রিয় করুন")}
+                    </button>
+                  )}
+                  {onToggleExpiredPreview && !trialStatus?.isLicensed && (
+                    <button
+                      type="button"
+                      onClick={onToggleExpiredPreview}
+                      className="py-1.5 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300"
+                    >
+                      {forceTrialExpiredPreview
+                        ? tr("Exit Preview", "বন্ধ")
+                        : tr("Test Lock", "লক পরীক্ষা")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-900 dark:text-white inline-flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 text-teal-600" />
+                    {tr("GitHub Auto-Updater", "গিটহাব অটো-আপডেটার")}
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    v{desktopVersion}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {updaterStatus?.message ||
+                    tr(
+                      "Desktop .exe builds check GitHub Releases automatically via electron-updater.",
+                      "ডেস্কটপ .exe বিল্ড স্বয়ংক্রিয়ভাবে গিটহাব রিলিজ থেকে আপডেট যাচাই করে।",
+                    )}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckDesktopUpdates()}
+                    className="flex-1 py-1.5 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    {tr("Check Releases", "আপডেট খুঁজুন")}
+                  </button>
+                  {updaterStatus?.state === "downloaded" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void window.countedDesktop?.installUpdate()
+                      }
+                      className="py-1.5 px-3 rounded-lg bg-teal-700 text-white font-semibold"
+                    >
+                      {tr("Restart & Update", "রিস্টার্ট ও আপডেট")}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </section>
         </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp } from "lucide-react";
 import { useLang } from "../data/i18n";
@@ -97,7 +98,9 @@ export const ScrollToTopButton: React.FC<ScrollToTopButtonProps> = ({
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {visible && (
         <motion.button
@@ -117,6 +120,7 @@ export const ScrollToTopButton: React.FC<ScrollToTopButtonProps> = ({
           <span>{tr("Top", "উপরে যান")}</span>
         </motion.button>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };

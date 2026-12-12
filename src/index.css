@@ -102,3 +102,23 @@ a:active svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-custom-navbar="true"] .counted-top-navbar {
+  background-color: var(--counted-navbar-bg);
+  border-bottom-color: var(--counted-navbar-border);
+  color: var(--counted-navbar-fg);
+}
+
+html[data-custom-navbar="true"] .counted-top-navbar .counted-navbar-company,
+html[data-custom-navbar="true"] .counted-top-navbar .counted-navbar-sep {
+  color: var(--counted-navbar-muted);
+}
+
+html[data-custom-navbar="true"] .counted-top-navbar .counted-navbar-title {
+  color: var(--counted-navbar-fg);
+}
+
+html[data-custom-navbar="true"] .counted-top-navbar .counted-navbar-action {
+  color: var(--counted-navbar-fg);
+  border-color: var(--counted-navbar-border);
+}

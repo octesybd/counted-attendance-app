@@ -194,6 +194,21 @@ import {
 import { MotionIcon } from "./components/MotionIcon";
 import { CountedLoader } from "./components/CountedLoader";
 import { ScrollToTopButton } from "./components/ScrollToTopButton";
+import {
+  FirstRunWizardModal,
+  type CleanCompanySetupPayload,
+} from "./components/FirstRunWizardModal";
+import { LicenseGateModal } from "./components/LicenseGateModal";
+import {
+  evaluateTrialAndLicense,
+  loadSetupLifecycleState,
+  loadStoredLicense,
+  saveSetupLifecycleState,
+  saveStoredLicense,
+  type LicenseRecord,
+  type SetupLifecycleState,
+} from "./utils/licenseManager";
+import { applyWorkspaceBrandingColors } from "./utils/brandingTheme";
 
 type TabId =
   | "dashboard"
@@ -330,7 +345,27 @@ export default function App() {
   const [cloudProfile, setCloudProfile] = useState<UserProfile | null>(null);
   const [demoSignedIn, setDemoSignedIn] = useState(true);
 
+  const [initialHasLocal] = useState<boolean>(() => {
+    try {
+      return (
+        typeof window !== "undefined" &&
+        Boolean(localStorage.getItem(LOCAL_STORE_KEY))
+      );
+    } catch {
+      return false;
+    }
+  });
   const initialLocal = useMemo(() => loadInitialLocalState(), []);
+  const [setupState, setSetupState] = useState<SetupLifecycleState>(() =>
+    loadSetupLifecycleState(initialHasLocal),
+  );
+  const [licenseRecord, setLicenseRecord] = useState<LicenseRecord | null>(() =>
+    loadStoredLicense(),
+  );
+  const [setupWizardOpen, setSetupWizardOpen] = useState<boolean>(false);
+  const [licenseModalOpen, setLicenseModalOpen] = useState<boolean>(false);
+  const [forceTrialExpiredPreview, setForceTrialExpiredPreview] =
+    useState<boolean>(false);
   const currentBdMonth = getBangladeshDateKey().slice(0, 7);
   const todaySeedKey = getBangladeshDateKey();
   const [employees, setEmployees] = useState<UserProfile[]>(
@@ -429,7 +464,7 @@ export default function App() {
   const [appRules, setAppRules] = useState<AppProductivityRule[]>(
     initialLocal.appRules || createSeedAppRules(),
   );
-  const [digestConfigs] = useState<ScheduledDigestConfig[]>(
+  const [digestConfigs, setDigestConfigs] = useState<ScheduledDigestConfig[]>(
     initialLocal.digestConfigs || createSeedDigestConfigs(),
   );
   const [compOffClaims, setCompOffClaims] = useState<CompOffClaim[]>(
@@ -607,6 +642,13 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
+    applyWorkspaceBrandingColors(
+      workspaceSettings.accentColor,
+      workspaceSettings.navbarColor,
+    );
+  }, [workspaceSettings.accentColor, workspaceSettings.navbarColor]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(
         "counted_sidebar_collapsed",
@@ -645,6 +687,23 @@ export default function App() {
       window.removeEventListener("mousedown", onPointerDown);
     };
   }, []);
+
+  // Switch to Time Terminal cleanly when triggered from Windows System Tray in Electron .exe
+  useEffect(() => {
+    const unsubTray = window.countedDesktop?.onTrayAction(() => {
+      setActiveTab("clock");
+    });
+    return () => {
+      unsubTray?.();
+    };
+  }, []);
+
+  // Open First-Run Setup Wizard after intro animation completes if setup has not been chosen yet
+  useEffect(() => {
+    if (!showIntroLoader && setupState.mode === "unset") {
+      setSetupWizardOpen(true);
+    }
+  }, [showIntroLoader, setupState.mode]);
 
   // Optional Firebase Auth Listener
   useEffect(() => {
@@ -1061,10 +1120,12 @@ export default function App() {
     setLeaveRequests(local.leaveRequests);
     setActivities(local.activities);
     setAlerts(local.alerts);
-    setActiveOperatorId(DEMO_ADMIN_PROFILE.uid);
+    setActiveOperatorId(local.employees[0]?.uid || DEMO_ADMIN_PROFILE.uid);
     setViewAsRole(null);
     setDemoSignedIn(true);
-    showToastMessage("Signed in as Mustaquim Ahmad (IT Admin).");
+    showToastMessage(
+      `Signed in as ${local.employees[0]?.displayName || "Workspace Admin"}.`,
+    );
   };
 
   const handleDemoSignIn = (email: string, passcode: string): boolean => {
@@ -1118,6 +1179,7 @@ export default function App() {
     setEmployeeDocs(createSeedEmployeeDocs(today));
     setShiftHandoffs(createSeedShiftHandoffs(today));
     setAppRules(createSeedAppRules());
+    setDigestConfigs(createSeedDigestConfigs());
     setCompOffClaims(createSeedCompOffClaims(today));
     setDeliveryLogs(createSeedDeliveryLogs());
     setCalendarMeetings([]);
@@ -1126,9 +1188,174 @@ export default function App() {
     setSavedFilters(createDefaultSavedFilters(today));
     setDemoSignedIn(true);
     setViewAsRole(null);
+    const nextSetup: SetupLifecycleState = {
+      mode: "demo",
+      setupCompletedAtIso: new Date().toISOString(),
+      trialStartedAtIso:
+        setupState.trialStartedAtIso || new Date().toISOString(),
+    };
+    setSetupState(nextSetup);
+    saveSetupLifecycleState(nextSetup);
     showToastMessage(
       "Demo workspace reset to fresh Mustaquim Ahmad IT Admin state.",
     );
+  };
+
+  const handleSelectDemoMode = () => {
+    handleResetDemoWorkspace();
+    setSetupWizardOpen(false);
+    setActiveTab("dashboard");
+  };
+
+  const handleLaunchCleanCompany = (payload: CleanCompanySetupPayload) => {
+    const nowIso = new Date().toISOString();
+    const today = getBangladeshDateKey();
+    const ym = today.slice(0, 7);
+    const adminUid = "admin_primary_1";
+    const branchId = "branch_hq_1";
+    const shiftId = "primary_shift_1";
+
+    const adminUser: UserProfile = {
+      uid: adminUid,
+      displayName: payload.adminName,
+      email: payload.adminEmail,
+      role: "admin",
+      department: "Executive & HR",
+      designation: payload.adminDesignation,
+      employeeCode: payload.adminEmployeeCode,
+      officeLocation: payload.branchName,
+      shiftId,
+      avatarUrl: "/src/assets/images/avatar_tanvir_1796834162374.jpg",
+      leaveBalances: { ...DEFAULT_LEAVE_BALANCES },
+      desktopAutoStart: true,
+      status: "active",
+    };
+
+    const primaryBranch: OfficeBranch = {
+      id: branchId,
+      name: payload.branchName,
+      address: payload.branchAddress,
+      lat: payload.branchLat,
+      lng: payload.branchLng,
+      radiusMeters: payload.branchRadiusMeters,
+      active: true,
+    };
+
+    const primaryShift: ShiftPolicy = {
+      id: shiftId,
+      name: payload.shiftName,
+      startTime: payload.shiftStart,
+      endTime: payload.shiftEnd,
+      graceMinutes: payload.graceMinutes,
+      breakMinutes: 60,
+      overtimeMultiplier: payload.overtimeMultiplier,
+      latePenaltyThreshold: 3,
+      workDays: ["Sun", "Mon", "Tue", "Wed", "Thu"],
+      officeLat: payload.branchLat,
+      officeLng: payload.branchLng,
+      geofenceRadiusMeters: payload.branchRadiusMeters,
+      requireOvertimePreApproval: true,
+    };
+
+    const primaryTemplate: ShiftTemplate = {
+      id: "tpl_corp_day",
+      name: payload.shiftName,
+      code: "CORP-DAY",
+      departmentTag: "ALL",
+      startTime: payload.shiftStart,
+      endTime: payload.shiftEnd,
+      graceMinutes: payload.graceMinutes,
+      breakMinutes: 60,
+      overtimeMultiplier: payload.overtimeMultiplier,
+      colorTone: "teal",
+    };
+
+    const nextSettings: WorkspaceSettings = {
+      ...DEFAULT_WORKSPACE_SETTINGS,
+      companyName: payload.companyName,
+      defaultHolidayCountry: payload.country,
+      language: payload.language,
+    };
+
+    setEmployees([adminUser]);
+    setOffices([primaryBranch]);
+    setShifts([primaryShift]);
+    setHolidays(payload.includeBdHolidays2026 ? BANGLADESH_HOLIDAYS_2026 : []);
+    setAttendanceLogs([]);
+    setLeaveRequests([]);
+    setActivities([]);
+    setAlerts([]);
+    setActiveOperatorId(adminUid);
+    setSelectedTimelineUid(adminUid);
+    setAccessControlMap({});
+    setWorkspaceSettings(nextSettings);
+    setShiftTemplates([primaryTemplate]);
+    setRosterPlans([]);
+    setRosterOverrides([]);
+    setShiftSwaps([]);
+    setActiveMonthAnchor(ym);
+    setPayrollProfiles({
+      [adminUid]: {
+        baseSalaryBdt: payload.baseSalaryBdt,
+        festivalBonusPct: 50,
+        conveyanceAllowanceBdt: 0,
+        kioskPin: payload.adminKioskPin,
+      },
+    });
+    setEmployeeLoans([]);
+    setDepartmentOtBudgets([]);
+    setFieldClaims([]);
+    setExpenseClaims([]);
+    setProjects([]);
+    setProjectTasks([]);
+    setAnnouncements([]);
+    setReviews([]);
+    setHrTickets([]);
+    setJobPostings([]);
+    setCandidates([]);
+    setOnboardingTasks([]);
+    setItAssets([]);
+    setEmployeeDocs([]);
+    setShiftHandoffs([]);
+    setAppRules([]);
+    setDigestConfigs([]);
+    setCompOffClaims([]);
+    setDeliveryLogs([]);
+    setCalendarMeetings([]);
+    setNotificationChannels({
+      ...DEFAULT_NOTIFICATION_CHANNELS,
+      slackWebhookUrl: "",
+    });
+    setAuditLogs([
+      {
+        id: `aud_${Date.now()}`,
+        timestampIso: nowIso,
+        actorName: payload.adminName,
+        actorRole: "admin",
+        category: "policy",
+        action: "Initialized Clean Production Workspace",
+        targetLabel: payload.companyName,
+      },
+    ]);
+    setSavedFilters([]);
+    setDemoSignedIn(true);
+    setViewAsRole(null);
+
+    if (payload.licenseRecord) {
+      setLicenseRecord(payload.licenseRecord);
+      saveStoredLicense(payload.licenseRecord);
+    }
+
+    const nextSetup: SetupLifecycleState = {
+      mode: "production",
+      setupCompletedAtIso: nowIso,
+      trialStartedAtIso: setupState.trialStartedAtIso || nowIso,
+    };
+    setSetupState(nextSetup);
+    saveSetupLifecycleState(nextSetup);
+    setSetupWizardOpen(false);
+    setActiveTab("dashboard");
+    showToastMessage(`Clean workspace initialized for ${payload.companyName}.`);
   };
 
   const activeShift = useMemo(
@@ -2784,6 +3011,15 @@ export default function App() {
   const openTicketsCount = hrTickets.filter(
     (tkt) => tkt.status !== "resolved",
   ).length;
+  const trialStatus = useMemo(
+    () =>
+      evaluateTrialAndLicense(
+        setupState,
+        licenseRecord,
+        forceTrialExpiredPreview,
+      ),
+    [setupState, licenseRecord, forceTrialExpiredPreview],
+  );
 
   return (
     <LanguageProvider lang={lang}>
@@ -3133,6 +3369,32 @@ export default function App() {
                     </span>
                   </button>
                 </div>
+                <div className="flex items-center justify-between text-[11px] pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setLicenseModalOpen(true)}
+                    className="text-left text-zinc-500 dark:text-zinc-400 hover:text-teal-700 dark:hover:text-teal-400 transition-colors truncate"
+                  >
+                    {trialStatus.isLicensed
+                      ? tr(
+                          lang,
+                          `Licensed · ${trialStatus.license?.plan.toUpperCase()}`,
+                          `লাইসেন্সড · ${trialStatus.license?.plan.toUpperCase()}`,
+                        )
+                      : tr(
+                          lang,
+                          `${setupState.mode === "production" ? "Trial" : "Demo Evaluation"} · ${trialStatus.daysRemaining}d left`,
+                          `${setupState.mode === "production" ? "ট্রায়াল" : "ডেমো মূল্যায়ন"} · ${trialStatus.daysRemaining} দিন বাকি`,
+                        )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSetupWizardOpen(true)}
+                    className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap shrink-0"
+                  >
+                    {tr(lang, "Setup", "সেটআপ")}
+                  </button>
+                </div>
               </>
             )}
           </div>
@@ -3175,24 +3437,31 @@ export default function App() {
           )}
 
           {/* Top Bar (Strict 3-Zone Contract) */}
-          <header className="sticky top-0 z-30 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800 px-4 lg:px-8 py-3 flex items-center justify-between gap-6 shrink-0">
+          <header className="counted-top-navbar sticky top-0 z-30 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800 px-4 lg:px-8 py-3 flex items-center justify-between gap-6 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
-                className="lg:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200"
+                className="counted-navbar-action lg:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200"
               >
                 <Menu className="w-4 h-4" />
               </button>
               <div className="flex items-center gap-2 text-sm truncate">
-                <span className="hidden sm:inline text-zinc-400 dark:text-zinc-500 font-medium whitespace-nowrap">
+                {workspaceSettings.companyLogoDataUrl && (
+                  <img
+                    src={workspaceSettings.companyLogoDataUrl}
+                    alt={workspaceSettings.companyName}
+                    className="hidden sm:inline-block h-6 max-w-[96px] w-auto object-contain rounded-sm shrink-0"
+                  />
+                )}
+                <span className="counted-navbar-company hidden sm:inline text-zinc-400 dark:text-zinc-500 font-medium whitespace-nowrap">
                   {workspaceSettings.companyName}
                 </span>
-                <span className="hidden sm:inline text-zinc-300 dark:text-zinc-700">
+                <span className="counted-navbar-sep hidden sm:inline text-zinc-300 dark:text-zinc-700">
                   /
                 </span>
-                <span className="font-display font-semibold text-zinc-950 dark:text-white truncate">
+                <span className="counted-navbar-title font-display font-semibold text-zinc-950 dark:text-white truncate">
                   {t(lang, activeNavMeta.headerKey)}
                 </span>
               </div>
@@ -3217,7 +3486,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Search"
-                className="sm:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
+                className="counted-navbar-action sm:hidden p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -3230,7 +3499,7 @@ export default function App() {
                   })
                 }
                 title="Switch English / বাংলা"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap shrink-0"
+                className="counted-navbar-action inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap shrink-0"
               >
                 <Languages className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span>{lang === "en" ? "বাংলা" : "EN"}</span>
@@ -3242,7 +3511,7 @@ export default function App() {
                 type="button"
                 onClick={() => setDarkMode((prev) => !prev)}
                 aria-label="Toggle theme"
-                className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                className="counted-navbar-action p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
               >
                 {darkMode ? (
                   <Sun className="w-4 h-4 text-amber-400" />
@@ -3389,6 +3658,42 @@ export default function App() {
                             lang,
                             "Demo Credentials & Cloud Sync",
                             "ডেমো তথ্য ও ক্লাউড সিঙ্ক",
+                          )}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setSetupWizardOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Database className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>
+                          {tr(
+                            lang,
+                            "Company Setup Wizard",
+                            "কোম্পানি সেটআপ উইজার্ড",
+                          )}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setLicenseModalOpen(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span>
+                          {tr(
+                            lang,
+                            "License & Evaluation",
+                            "লাইসেন্স ও মূল্যায়ন",
                           )}
                         </span>
                       </button>
@@ -4132,6 +4437,14 @@ export default function App() {
                       showToastMessage("Department OT budgets updated.");
                     }}
                     onDispatchChannelTest={handleDispatchChannelNotification}
+                    trialStatus={trialStatus}
+                    setupMode={setupState.mode}
+                    forceTrialExpiredPreview={forceTrialExpiredPreview}
+                    onOpenSetupWizard={() => setSetupWizardOpen(true)}
+                    onOpenLicenseModal={() => setLicenseModalOpen(true)}
+                    onToggleExpiredPreview={() =>
+                      setForceTrialExpiredPreview((prev) => !prev)
+                    }
                   />
                 )}
               </motion.div>
@@ -4287,11 +4600,58 @@ export default function App() {
         </AnimatePresence>
       </motion.div>
 
+      {/* Global Go To Top Button (outside transform ancestor so fixed stays pinned to viewport) */}
       <ScrollToTopButton
         scrollContainerRef={mainScrollRef}
         resetTrigger={activeTab}
         threshold={16}
         offsetForToast={!!toast}
+      />
+
+      {/* First-Run Setup Wizard (Clean Company vs Demo Mode) */}
+      <FirstRunWizardModal
+        isOpen={setupWizardOpen}
+        canDismiss={setupState.mode !== "unset"}
+        onClose={() => setSetupWizardOpen(false)}
+        onSelectDemoMode={handleSelectDemoMode}
+        onLaunchCleanCompany={handleLaunchCleanCompany}
+        onChangeLanguage={(nextLang) =>
+          handleUpdateWorkspaceSettings({ language: nextLang })
+        }
+      />
+
+      {/* Commercial License & 14-Day Demo Trial Gate */}
+      <LicenseGateModal
+        isOpen={
+          licenseModalOpen ||
+          (!showIntroLoader && !setupWizardOpen && trialStatus.isExpired)
+        }
+        trialStatus={trialStatus}
+        onClose={() => setLicenseModalOpen(false)}
+        onActivated={(record) => {
+          setLicenseRecord(record);
+          saveStoredLicense(record);
+          setForceTrialExpiredPreview(false);
+          setLicenseModalOpen(false);
+          appendAuditLog(
+            "policy",
+            "Activated Commercial License",
+            `${record.companyName} (${record.plan})`,
+          );
+          showToastMessage(
+            `License activated for ${record.companyName} (${record.plan.toUpperCase()}).`,
+          );
+        }}
+        onDeactivateLicense={() => {
+          setLicenseRecord(null);
+          saveStoredLicense(null);
+          showToastMessage("License removed — returned to evaluation mode.");
+        }}
+        onExitExpiredPreview={
+          forceTrialExpiredPreview
+            ? () => setForceTrialExpiredPreview(false)
+            : undefined
+        }
       />
     </LanguageProvider>
   );

@@ -1,0 +1,43 @@
+{
+  "appId": "com.octesy.counted",
+  "productName": "Counted",
+  "copyright": "Copyright © 2026 Octesy",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "main.cjs",
+    "preload.cjs",
+    "public/pwa-512x512.png",
+    "public/pwa-192x192.png"
+  ],
+  "extraMetadata": {
+    "main": "main.cjs"
+  },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "octesy",
+      "repo": "counted-attendance-app",
+      "releaseType": "release"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png",
+    "artifactName": "Counted-Setup-${version}.exe"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  }
+}

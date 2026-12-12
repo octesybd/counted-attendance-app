@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 export function useIdleTracker(
   isActiveShift: boolean,
@@ -21,20 +21,34 @@ export function useIdleTracker(
       setIsIdle(false);
     };
 
-    const handleOsIdle = (evt: Event) => {
-      const detail = (evt as CustomEvent<{ idleSeconds?: number }>).detail;
-      if (typeof detail?.idleSeconds === 'number') {
-        osIdleRef.current = detail.idleSeconds;
-        if (detail.idleSeconds >= idleThresholdSeconds && !onBreak) {
+    const applyOsIdle = (sec?: number, locked?: boolean) => {
+      if (typeof sec === "number") {
+        osIdleRef.current = sec;
+        if ((locked || sec >= idleThresholdSeconds) && !onBreak) {
           setIsIdle(true);
+        } else if (sec === 0 && !locked) {
+          markActive();
         }
       }
     };
 
-    window.addEventListener('mousemove', markActive, { passive: true });
-    window.addEventListener('keydown', markActive, { passive: true });
-    window.addEventListener('click', markActive, { passive: true });
-    window.addEventListener('counted-os-idle', handleOsIdle);
+    const handleOsIdle = (evt: Event) => {
+      const detail = (
+        evt as CustomEvent<{ idleSeconds?: number; locked?: boolean }>
+      ).detail;
+      applyOsIdle(detail?.idleSeconds, detail?.locked);
+    };
+
+    window.addEventListener("mousemove", markActive, { passive: true });
+    window.addEventListener("keydown", markActive, { passive: true });
+    window.addEventListener("click", markActive, { passive: true });
+    window.addEventListener("counted-os-idle", handleOsIdle);
+
+    const unsubDesktopIdle = window.countedDesktop?.onOsIdleUpdate(
+      (payload) => {
+        applyOsIdle(payload?.idleSeconds, payload?.locked);
+      },
+    );
 
     const interval = window.setInterval(() => {
       if (onBreak) {
@@ -56,10 +70,11 @@ export function useIdleTracker(
     }, 1000);
 
     return () => {
-      window.removeEventListener('mousemove', markActive);
-      window.removeEventListener('keydown', markActive);
-      window.removeEventListener('click', markActive);
-      window.removeEventListener('counted-os-idle', handleOsIdle);
+      window.removeEventListener("mousemove", markActive);
+      window.removeEventListener("keydown", markActive);
+      window.removeEventListener("click", markActive);
+      window.removeEventListener("counted-os-idle", handleOsIdle);
+      unsubDesktopIdle?.();
       window.clearInterval(interval);
     };
   }, [isActiveShift, onBreak, idleThresholdSeconds]);

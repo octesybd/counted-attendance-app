@@ -217,9 +217,20 @@ export const ClockInWorkspace: React.FC<ClockInWorkspaceProps> = ({
         void handleClockOutClick();
       }
     };
+    const handleTrayClockIn = () => {
+      if (!isClockedIn && !todayLog?.clockOutIso && !busy) {
+        void handleClockInClick();
+      }
+    };
     window.addEventListener("counted-tray-clockout", handleTrayClockOut);
-    return () =>
+    const unsubTray = window.countedDesktop?.onTrayAction((action) => {
+      if (action === "clock-out") handleTrayClockOut();
+      if (action === "clock-in") handleTrayClockIn();
+    });
+    return () => {
       window.removeEventListener("counted-tray-clockout", handleTrayClockOut);
+      unsubTray?.();
+    };
   });
 
   const geoStatusText = (() => {
