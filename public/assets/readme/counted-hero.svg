@@ -1,8 +1,31 @@
-<svg width="1200" height="360" viewBox="0 0 1200 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="1200" height="380" viewBox="0 0 1200 380" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
       <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#18181B" stroke-width="1"/>
     </pattern>
+    <radialGradient id="heroAura" cx="190" cy="190" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#09090B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="caseGrad" x1="-90" y1="-90" x2="90" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="-90" y1="-90" x2="90" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#52525B"/>
+      <stop offset="50%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#18181B"/>
+    </linearGradient>
+    <linearGradient id="cTeal" x1="-60" y1="-60" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="55%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="cAmber" x1="18" y1="-64" x2="66" y2="-16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
     <linearGradient id="tealAmber" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#14B8A6"/>
       <stop offset="75%" stop-color="#2DD4BF"/>
@@ -10,7 +33,7 @@
     </linearGradient>
     <linearGradient id="scanLine" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#14B8A6" stop-opacity="0"/>
-      <stop offset="50%" stop-color="#14B8A6" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#14B8A6" stop-opacity="0.5"/>
       <stop offset="100%" stop-color="#14B8A6" stop-opacity="0"/>
     </linearGradient>
     <style>
@@ -25,102 +48,118 @@
         to { stroke-dashoffset: -120; }
       }
       @keyframes barFill {
-        0% { transform: scaleX(0.15); opacity: 0.5; }
+        0% { transform: scaleX(0.2); opacity: 0.55; }
         50% { transform: scaleX(1); opacity: 1; }
-        100% { transform: scaleX(0.15); opacity: 0.5; }
+        100% { transform: scaleX(0.2); opacity: 0.55; }
       }
       .rise-1 { animation: fadeRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
       .rise-2 { animation: fadeRise 0.8s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both; }
       .rise-3 { animation: fadeRise 0.8s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
-      .orbit { stroke-dasharray: 8 12; animation: dashOrbit 6s linear infinite; }
+      .orbit { stroke-dasharray: 6 10; animation: dashOrbit 8s linear infinite; }
       .pulse-bar { transform-origin: 0% 50%; animation: barFill 4.5s ease-in-out infinite; }
     </style>
   </defs>
 
   <!-- Canvas -->
-  <rect width="1200" height="360" rx="20" fill="#09090B"/>
-  <rect width="1200" height="360" rx="20" fill="url(#grid)" opacity="0.85"/>
-  <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="19.25" stroke="#27272A" stroke-width="1.5"/>
+  <rect width="1200" height="380" rx="20" fill="#09090B"/>
+  <rect width="1200" height="380" rx="20" fill="url(#grid)" opacity="0.85"/>
+  <rect width="1200" height="380" rx="20" fill="url(#heroAura)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="378.5" rx="19.25" stroke="#27272A" stroke-width="1.5"/>
+
+  <!-- Optical Viewfinder Corner Marks -->
+  <path d="M22 40V22H40" stroke="#3F3F46" stroke-width="1.5"/>
+  <path d="M1178 40V22H1160" stroke="#3F3F46" stroke-width="1.5"/>
+  <path d="M22 340V358H40" stroke="#3F3F46" stroke-width="1.5"/>
+  <path d="M1178 340V358H1160" stroke="#3F3F46" stroke-width="1.5"/>
 
   <!-- Subtle Horizontal Scan Accent -->
   <rect x="-320" y="0" width="320" height="2" fill="url(#scanLine)">
     <animate attributeName="x" from="-320" to="1200" dur="5.5s" repeatCount="indefinite"/>
   </rect>
 
-  <!-- Left Precision Clock Emblem -->
-  <g transform="translate(185, 180)">
-    <!-- Outer Dial Rings -->
-    <circle r="126" stroke="#18181B" stroke-width="1.5"/>
-    <circle r="112" stroke="#27272A" stroke-width="1.2" class="orbit"/>
+  <!-- Left Precision Counted C-Aperture Chronograph Seal -->
+  <g transform="translate(190, 190)">
+    <circle r="134" stroke="#18181B" stroke-width="1.5"/>
+    <circle r="118" stroke="#27272A" stroke-width="1.2" class="orbit"/>
 
-    <!-- Housing Rounded Square -->
-    <rect x="-86" y="-86" width="172" height="172" rx="44" fill="#111114" stroke="#27272A" stroke-width="2"/>
+    <!-- Cardinal Bezel Labels -->
+    <text x="0" y="-124" text-anchor="middle" class="mono" font-size="9" fill="#52525B">24</text>
+    <text x="126" y="3" text-anchor="middle" class="mono" font-size="9" fill="#52525B">06</text>
+    <text x="0" y="131" text-anchor="middle" class="mono" font-size="9" fill="#52525B">12</text>
+    <text x="-126" y="3" text-anchor="middle" class="mono" font-size="9" fill="#52525B">18</text>
 
-    <!-- Segmented 24h Precision Teal Arc -->
-    <path d="M0 -56 C-30.928 -56 -56 -30.928 -56 0 C-56 30.928 -30.928 56 0 56 C21.8 56 40.68 43.54 49.92 25.32"
-          stroke="#14B8A6" stroke-width="8.5" stroke-linecap="round"/>
+    <!-- Faceted Obsidian Case -->
+    <rect x="-90" y="-90" width="180" height="180" rx="48" fill="url(#caseGrad)" stroke="url(#rimGrad)" stroke-width="2.2"/>
+    <circle r="73" fill="#09090B" fill-opacity="0.7" stroke="#27272A" stroke-width="1" stroke-dasharray="3 6"/>
 
-    <!-- Active Amber Hour Wedge -->
-    <path d="M0 -56 C22.96 -56 42.68 -42.2 51.36 -22.44"
-          stroke="#F59E0B" stroke-width="8.5" stroke-linecap="round"/>
+    <!-- Cardinal Chapter Ticks -->
+    <line x1="0" y1="-77" x2="0" y2="-68" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="77" y1="0" x2="68" y2="0" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="0" y1="77" x2="0" y2="68" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="-77" y1="0" x2="-68" y2="0" stroke="#52525B" stroke-width="2.2" stroke-linecap="round"/>
 
-    <!-- Slowly Rotating Minute Hand -->
+    <!-- Signature C-Aperture Shift Arc -->
+    <path d="M0 -56 C-30.93 -56 -56 -30.93 -56 0 C-56 30.93 -30.93 56 0 56 C21.4 56 40.02 43.96 49.47 26.27"
+          stroke="url(#cTeal)" stroke-width="10.5" stroke-linecap="round"/>
+
+    <!-- Golden Amber Shift Wedge -->
+    <path d="M16.8 -53.42 C34.16 -47.94 47.94 -34.16 53.42 -16.8"
+          stroke="url(#cAmber)" stroke-width="10.5" stroke-linecap="round"/>
+
+    <!-- Minute & Hour Hands -->
     <g>
       <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="24s" repeatCount="indefinite"/>
-      <line x1="0" y1="0" x2="0" y2="-36" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="0" y2="-38" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
     </g>
-
-    <!-- Hour Hand Locked to 120 deg Angle (Counted Mark) -->
     <g transform="rotate(120)">
-      <line x1="0" y1="0" x2="0" y2="-28" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="0" y2="-29" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
     </g>
 
-    <!-- Sweeping Precision Second Hand -->
+    <!-- Sweeping Second Hand with Counterpoise -->
     <g>
       <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="4s" repeatCount="indefinite"/>
-      <line x1="0" y1="10" x2="0" y2="-48" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
+      <line x1="0" y1="14" x2="0" y2="-50" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round"/>
     </g>
 
-    <!-- Center Pivot -->
-    <circle r="6" fill="#14B8A6"/>
+    <!-- Arbor Jewel -->
+    <circle r="7.5" fill="#14B8A6"/>
+    <circle r="2.8" fill="#09090B"/>
   </g>
 
-  <!-- Right Copy & Operational Bars -->
-  <g transform="translate(360, 86)">
+  <!-- Right Copy & Operational Highlight Strips -->
+  <g transform="translate(366, 86)">
     <text x="0" y="0" class="mono" font-size="12" fill="#14B8A6" letter-spacing="2.2">POWERED BY OCTESY · WORKFORCE OPERATING SYSTEM</text>
 
     <text x="0" y="58" class="title rise-1" font-size="60" fill="#FFFFFF" letter-spacing="-1.5">Counted</text>
-    <text x="246" y="54" class="title rise-1" font-size="22" fill="#71717A" font-weight="500">Every One. Every hour.</text>
+    <circle cx="238" cy="52" r="4.5" fill="#14B8A6" class="rise-1"/>
+    <text x="256" y="54" class="title rise-1" font-size="22" fill="#71717A" font-weight="500">Every One. Every hour.</text>
 
     <text x="0" y="96" class="body rise-2" font-size="17" fill="#A1A1AA">
       Enterprise attendance, GPS geofencing, rolling 3-month rosters, BDT payroll (NBR TDS, PF, BEFTN),
     </text>
     <text x="0" y="121" class="body rise-2" font-size="17" fill="#A1A1AA">
-      IT asset custody, and bilingual operations (English + বাংলা) built for modern teams.
+      custom white-label branding, Windows .exe shell, and bilingual EN + বাংলা operations.
     </text>
 
     <!-- Live Horological Readout Strips -->
     <g transform="translate(0, 158)" class="rise-3">
-      <!-- Card 1 -->
-      <rect x="0" y="0" width="236" height="62" rx="10" fill="#111114" stroke="#27272A"/>
-      <text x="16" y="23" class="mono" font-size="11" fill="#71717A">TIMEZONE &amp; COMPLIANCE</text>
-      <text x="16" y="45" class="mono" font-size="15" font-weight="700" fill="#FFFFFF">Asia/Dhaka · UTC+06:00</text>
-      <rect x="16" y="53" width="204" height="2" rx="1" fill="#27272A"/>
-      <rect x="16" y="53" width="204" height="2" rx="1" fill="url(#tealAmber)" class="pulse-bar"/>
+      <rect x="0" y="0" width="246" height="68" rx="12" fill="#111114" stroke="#27272A"/>
+      <text x="18" y="24" class="mono" font-size="11" fill="#71717A">TIMEZONE &amp; COMPLIANCE</text>
+      <text x="18" y="47" class="mono" font-size="14.5" font-weight="700" fill="#FFFFFF">Asia/Dhaka · UTC+06:00</text>
+      <rect x="18" y="56" width="210" height="2.5" rx="1.25" fill="#27272A"/>
+      <rect x="18" y="56" width="210" height="2.5" rx="1.25" fill="url(#tealAmber)" class="pulse-bar"/>
 
-      <!-- Card 2 -->
-      <rect x="252" y="0" width="246" height="62" rx="10" fill="#111114" stroke="#27272A"/>
-      <text x="268" y="23" class="mono" font-size="11" fill="#71717A">STATUTORY PAYROLL (BDT)</text>
-      <text x="268" y="45" class="mono" font-size="15" font-weight="700" fill="#14B8A6">NBR TDS · PF · BEFTN / MFS</text>
-      <rect x="268" y="53" width="214" height="2" rx="1" fill="#27272A"/>
-      <rect x="268" y="53" width="214" height="2" rx="1" fill="#14B8A6" class="pulse-bar" style="animation-delay: -1.4s;"/>
+      <rect x="262" y="0" width="256" height="68" rx="12" fill="#111114" stroke="#27272A"/>
+      <text x="280" y="24" class="mono" font-size="11" fill="#71717A">STATUTORY PAYROLL (BDT)</text>
+      <text x="280" y="47" class="mono" font-size="14.5" font-weight="700" fill="#14B8A6">NBR TDS · PF · BEFTN / MFS</text>
+      <rect x="280" y="56" width="220" height="2.5" rx="1.25" fill="#27272A"/>
+      <rect x="280" y="56" width="220" height="2.5" rx="1.25" fill="#14B8A6" class="pulse-bar" style="animation-delay: -1.4s;"/>
 
-      <!-- Card 3 -->
-      <rect x="514" y="0" width="246" height="62" rx="10" fill="#111114" stroke="#27272A"/>
-      <text x="530" y="23" class="mono" font-size="11" fill="#71717A">OPERATIONS SUITE</text>
-      <text x="530" y="45" class="mono" font-size="15" font-weight="700" fill="#F59E0B">16 Synchronized Modules</text>
-      <rect x="530" y="53" width="214" height="2" rx="1" fill="#27272A"/>
-      <rect x="530" y="53" width="214" height="2" rx="1" fill="#F59E0B" class="pulse-bar" style="animation-delay: -2.8s;"/>
+      <rect x="534" y="0" width="258" height="68" rx="12" fill="#111114" stroke="#27272A"/>
+      <text x="552" y="24" class="mono" font-size="11" fill="#71717A">DESKTOP &amp; WHITE-LABEL</text>
+      <text x="552" y="47" class="mono" font-size="14.5" font-weight="700" fill="#F59E0B">Win .exe · Setup · Licensing</text>
+      <rect x="552" y="56" width="222" height="2.5" rx="1.25" fill="#27272A"/>
+      <rect x="552" y="56" width="222" height="2.5" rx="1.25" fill="#F59E0B" class="pulse-bar" style="animation-delay: -2.8s;"/>
     </g>
   </g>
 </svg>

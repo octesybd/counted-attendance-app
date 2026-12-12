@@ -3027,6 +3027,8 @@ export default function App() {
         {showIntroLoader && (
           <CountedLoader
             lang={lang}
+            companyName={workspaceSettings.companyName}
+            companyLogoDataUrl={workspaceSettings.companyLogoDataUrl}
             onComplete={() => setShowIntroLoader(false)}
           />
         )}

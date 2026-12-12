@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Full-stack enterprise workforce attendance, GPS geofencing, rolling 3-month shift rostering, Bangladesh statutory BDT payroll, IT equipment custody, and bilingual operations suite built with React 19, TypeScript, Tailwind CSS v4, Motion, Express, and Firebase Firestore.
+  Full-stack enterprise workforce attendance, GPS geofencing, rolling 3-month shift rostering, Bangladesh statutory BDT payroll, IT asset custody, white-label workspace branding, offline license activation, and Windows desktop (.exe) packaging built with React 19, TypeScript, Tailwind CSS v4, Motion, Express, Electron, and Firebase Firestore.
 </p>
 
 ---
@@ -20,15 +20,24 @@
 
 ---
 
+## Commercial Distribution & White-Label Highlights
+
+- **First-Run Setup Wizard (Clean Company vs. Demo Mode)**: Launch straight into a clean production onboarding flow—entering Company Name, primary GPS branch, shift policy, holidays, and Admin profile with zero fake sample records—or switch to the interactive Bangladesh demo dataset for evaluation.
+- **Offline License Activation & 14-Day Evaluation Gate**: Supports offline-verifiable **ECDSA P-256** tokens (`CTD1...`) and compact checksum license keys (`OCT-...`) via `scripts/generate-license.mjs`, alongside an automatic 14-day local evaluation window.
+- **White-Label Branding & Custom Navbar Logo**: Upload a bounded PNG/JPG company logo directly inside **Settings** to appear beside your organization name in the top bar, plus live **Brand Accent** and **Top Navbar** theme color pickers with instant preview and one-click reset.
+- **Windows Desktop Shell (`.exe`) & Auto-Updater**: Ships with embedded static + API server (`electron/main.cjs`, `electron/preload.cjs`), zero auto-DevTools, System Tray **Clock ON / Clock OUT** shortcuts, native OS idle detection via `powerMonitor.getSystemIdleTime()`, NSIS & Portable `.exe` targets, and GitHub Releases updates powered by `electron-updater`.
+
+---
+
 ## Core Operational Modules (16 Synchronized Workspaces)
 
 ### Operations & Timekeeping
 
-| Module            | Key Capabilities                                                                                                                                                                                          |
-| :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dashboard**     | Live branch occupancy counters, Department OT Budget & Cap Alerts, 5-day clickable department heatmap, 7-day absenteeism SVG trendline, Scheduled Executive Digests (PDF / Slack / Email / WhatsApp).     |
-| **Time Terminal** | Precision Asia/Dhaka clock, webcam selfie verification stamped with GPS coordinates, shift handoff checklists on Clock OUT, automated idle tracking, offline punch queue, `.ics` calendar meeting import. |
-| **Shift Roster**  | Rolling 3-month shift templates, **Peer Shift Swap Marketplace** with 1-click manager approval, **Bangladesh Labor Law `<11h` rest fatigue guard**, and minimum department coverage warnings.             |
+| Module            | Key Capabilities                                                                                                                                                                                                                 |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**     | Live branch occupancy counters, Department OT Budget & Cap Alerts, 5-day clickable department heatmap, 7-day absenteeism SVG trendline, Scheduled Executive Digests (PDF / Slack / Email / WhatsApp).                            |
+| **Time Terminal** | Precision `Asia/Dhaka` clock, webcam selfie verification stamped with GPS coordinates, shift handoff checklists on Clock OUT, automated browser + desktop OS idle tracking, offline punch queue, `.ics` calendar meeting import. |
+| **Shift Roster**  | Rolling 3-month shift templates, **Peer Shift Swap Marketplace** with 1-click manager approval, **Bangladesh Labor Law `<11h` rest fatigue guard**, and minimum department coverage warnings.                                    |
 
 ### Finance, Field & Projects
 
@@ -53,10 +62,10 @@
 
 ### Monitoring, Security & Settings
 
-| Module                   | Key Capabilities                                                                                                                                                                                                                                                         |
-| :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Activity & Timelines** | Department App Productivity Rules engine (`Productive` / `Neutral` / `Unproductive`), project time tagging, and Weekly Productivity Scorecards (PDF / Excel).                                                                                                            |
-| **Access & Settings**    | Granular per-user RBAC permissions, **SHA-256 2FA Admin PIN Lock** setup, **English + বাংলা** live language switch, Multi-Branch GPS Geofence Builder, Department OT Caps, Slack relay (`/api/notify/slack`) + `mailto:` + WhatsApp dispatch logs, and Audit Log viewer. |
+| Module                   | Key Capabilities                                                                                                                                                                                                                                                                                                                                                   |
+| :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Activity & Timelines** | Department App Productivity Rules engine (`Productive` / `Neutral` / `Unproductive`), project time tagging, and Weekly Productivity Scorecards (PDF / Excel).                                                                                                                                                                                                      |
+| **Access & Settings**    | Granular per-user RBAC permissions, **SHA-256 2FA Admin PIN Lock**, **English + বাংলা** live language switch, **Top Navbar Logo & Color Customizer**, Multi-Branch GPS Geofence Builder, Setup Wizard & License Manager, Desktop `.exe` Script & Auto-Updater panel, Slack relay (`/api/notify/slack`) + `mailto:` + WhatsApp dispatch logs, and Audit Log viewer. |
 
 ---
 
@@ -68,11 +77,20 @@
 
 ## Signature UX & Motion Design
 
-- **Horological Clock Intro Transition**: Custom SVG precision dial (`CountedLoader`) where 24 hour-ticks illuminate sequentially as sweeping clock hands count up `00h -> 24h` before morphing into the `Counted` emblem and lifting smoothly into the workspace (respects `prefers-reduced-motion` and can be replayed anytime from the user menu).
+- **C-Aperture Chronograph Bootloader (`CountedLoader`)**: Precision faceted obsidian emblem featuring a counter-rotating 60-tick chronograph bezel, teal-to-amber C-aperture sweep, rolling `00:00 → 24:00` chronometer readout, customized company logo/name reveal, and split-horizon exit curtains (respects `prefers-reduced-motion` and supports instant workspace entry).
+- **True Unicode Bilingual Engine (`English` + `বাংলা`)**: Live UI labels, Bengali numeral & date localization, Bengali status badges, and clean Chromium Unicode PDF printing across payslips, digests, and attendance reports.
 - **Excel-Grade Draggable Tables**: Column headers across operational ledgers support drag-to-reorder and edge drag-to-resize, persisted automatically per table in `localStorage`.
-- **Collapsible Icon Rail**: Press **`Ctrl + B`** / **`Cmd + B`** or click the sidebar toggle to collapse navigation into an icon-only rail.
-- **Role-Gated Preview Security**: `Role Preview Mode` is strictly restricted to verified Administrative/HR/IT operators and completely hidden from regular employee sessions.
-- **Global Command Search**: Press **`Ctrl + K`** / **`Cmd + K`** to jump across employees, attendance logs, leaves, holidays, projects, IT assets, helpdesk tickets, announcements, and recruitment candidates.
+- **Global Navigation & Productivity Shortcuts**:
+  - **`Ctrl + K` / `Cmd + K`** — Global command search across staff, logs, holidays, projects, assets, tickets, announcements, and candidates.
+  - **`Ctrl + B` / `Cmd + B`** — Collapse/expand the sidebar into a compact icon rail.
+  - **Global Back-to-Top** — Instant scroll-to-top button across all 16 menus.
+- **Role-Gated Preview Security**: `Role Preview Mode` is restricted to verified Administrative/HR/IT operators and hidden from regular employee sessions.
+
+---
+
+> **Server & Offline Readiness:** Runs on `http://localhost:3000` (`server.ts` serves `/api/health`, `/api/notify/slack`, and the Vite client). Works immediately offline with zero required secrets via `localStorage` + IndexedDB/PWA queue, with optional Google Workspace / Firebase Firestore cloud sync.
+
+---
 
 <p align="center">
   <sub><strong>Counted</strong> — Every One. Every hour. &nbsp;·&nbsp; Built by <strong>Octesy</strong></sub>
